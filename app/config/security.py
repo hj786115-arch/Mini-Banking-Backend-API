@@ -35,7 +35,7 @@ def create_access_token(data: dict):
     )
     to_encode.update({"exp": expire})
 
-    # PyJWT syntax
+    # PyJWT encoding
     encoded_jwt = jwt.encode(
         to_encode, settings.SECRET_KEY, algorithm=settings.ALGORITHM
     )
@@ -57,7 +57,7 @@ def get_current_user(
         headers={"WWW-Authenticate": "Bearer"},
     )
     try:
-        # Token decode karo
+        # Decode the token
         payload = jwt.decode(
             token, settings.SECRET_KEY, algorithms=[settings.ALGORITHM]
         )
@@ -67,7 +67,7 @@ def get_current_user(
     except jwt.PyJWTError:
         raise credentials_exception
 
-    # User ko database se dhoondo
+    # Find the user in the database
     user = db.query(UserDB).filter(UserDB.email == email).first()
     if user is None:
         raise credentials_exception

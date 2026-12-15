@@ -1,4 +1,4 @@
-import secrets  # Secure random generation ke liye (account number guess na ho sake)
+import secrets  # Secure random generation makes account numbers difficult to guess
 from sqlalchemy.orm import Session
 
 from app.models.account import BankAccountDB
@@ -6,29 +6,29 @@ from app.models.user import UserDB
 
 
 # ==========================================================
-# 1. UNIQUE ACCOUNT NUMBER GENERATE KARNA
+# 1. GENERATE A UNIQUE ACCOUNT NUMBER
 # ==========================================================
 def generate_account_number(db: Session) -> str:
     """
-    12-digit ka unique account number banata hai ("10" + 10 random digits).
-    Agar number pehle se DB mein mojood ho to dobara try karta hai.
+    Generates a 12-digit unique account number ("10" plus 10 random digits).
+    Retries if the number already exists in the database.
     """
     while True:
-        # 10 secure digits generate karo aur "10" prefix lagao
+        # Generate 10 secure digits and prepend "10"
         acc_no = "10" + "".join(str(secrets.randbelow(10)) for _ in range(10))
 
-        # Check karo yeh account number pehle se database mein hai ya nahi
+        # Check whether the account number already exists in the database
         exists = (
             db.query(BankAccountDB)
             .filter(BankAccountDB.account_number == acc_no)
             .first()
         )
         if not exists:
-            return acc_no  # Unique number mil gaya
+            return acc_no  # Unique number found
 
 
 # ==========================================================
-# 2. NAYA BANK ACCOUNT BANANA
+# 2. CREATE A NEW BANK ACCOUNT
 # ==========================================================
 def create_account(
     db: Session,
@@ -36,10 +36,10 @@ def create_account(
     account_type: str,
 ) -> BankAccountDB:
     """
-    Naya bank account banata hai aur database mein save karta hai.
-    - user_id: Jis user ka account hai
-    - tenant_id: User ke tenant se link (Multi-tenant isolation ke liye)
-    - balance: Shuru mein 0.00
+    Creates a new bank account and saves it to the database.
+    - user_id: The owner of the account
+    - tenant_id: Links the account to the user's tenant for multi-tenant isolation
+    - balance: Initial balance is 0.00
     """
     new_account = BankAccountDB(
         account_number=generate_account_number(db),
@@ -51,29 +51,29 @@ def create_account(
 
     db.add(new_account)
     db.commit()
-    db.refresh(new_account)  # DB se ID waghera refresh karo
+    db.refresh(new_account)  # Reload the account ID and other generated fields
     return new_account
 
 
 # ==========================================================
-# 3. KISI USER KE SAARE ACCOUNTS LANA
+# 3. GET ALL ACCOUNTS FOR A USER
 # ==========================================================
 def get_accounts_by_user(db: Session, user_id: int) -> list[BankAccountDB]:
-    """Sirf us user ke accounts return karta hai jo us ke apne hain."""
+    """Returns only the accounts owned by the specified user."""
     return db.query(BankAccountDB).filter(BankAccountDB.user_id == user_id).all()
 
 
 # ==========================================================
-# 4. KISI TENANT (BANK/BRANCH) KE SAARE ACCOUNTS LANA (Admin ke liye)
+# 4. GET ALL ACCOUNTS FOR A TENANT (BANK/BRANCH) - ADMIN ONLY
 # ==========================================================
 def get_accounts_by_tenant(db: Session, tenant_id: int) -> list[BankAccountDB]:
-    """Us tenant ke andar mojood tamam accounts return karta hai."""
+    """Returns all accounts that belong to the specified tenant."""
     return db.query(BankAccountDB).filter(BankAccountDB.tenant_id == tenant_id).all()
 
 
 # ==========================================================
-# 5. SINGLE ACCOUNT ID SE LANA
+# 5. GET A SINGLE ACCOUNT BY ID
 # ==========================================================
 def get_account_by_id(db: Session, account_id: int) -> BankAccountDB | None:
-    """Account ID se ek account dhondta hai. Agar na mile to None return karta hai."""
+    """Finds an account by ID and returns None if it does not exist."""
     return db.query(BankAccountDB).filter(BankAccountDB.id == account_id).first()

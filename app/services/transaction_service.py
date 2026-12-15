@@ -16,17 +16,17 @@ def transfer_money(
     tenant_id: int,
     user_id: int,
 ) -> TransactionDB:
-    """Money transfer ka core logic."""
+    """Core money-transfer logic."""
 
-    # Rule 1: Same account par transfer nahi ho sakta
+    # Rule 1: The destination account cannot be the same as the source account
     if from_account_id == to_account_id:
         raise HTTPException(status_code=400, detail="Cannot transfer to same account")
 
-    # Rule 2: Amount > 0 (Pydantic ne already check kiya, phir bhi safety)
+    # Rule 2: Amount must be greater than zero (verified by Pydantic and checked again for safety)
     if amount <= 0:
         raise HTTPException(status_code=400, detail="Amount must be greater than 0")
 
-    # Sender aur receiver accounts dhoondo
+    # Find the sender and receiver accounts
     from_account = (
         db.query(BankAccountDB).filter(BankAccountDB.id == from_account_id).first()
     )
@@ -37,13 +37,13 @@ def transfer_money(
     if not from_account or not to_account:
         raise HTTPException(status_code=404, detail="Account not found")
 
-    # Rule 3: Sender account current user ka hona chahiye
+    # Rule 3: The sender account must belong to the current user
     if cast(int, from_account.user_id) != user_id:
         raise HTTPException(
             status_code=403, detail="You can only transfer from your own account"
         )
 
-    # Rule 4: Dono accounts same tenant ke hone chahiye
+    # Rule 4: Both accounts must belong to the same tenant
     if (
         cast(int, from_account.tenant_id) != tenant_id
         or cast(int, to_account.tenant_id) != tenant_id
@@ -52,7 +52,7 @@ def transfer_money(
             status_code=403, detail="Both accounts must belong to your tenant"
         )
 
-    # Rule 5: Sender ke paas enough balance ho
+    # Rule 5: The sender must have sufficient balance
     from_balance = cast(Decimal, from_account.balance)
     if from_balance < amount:
         raise HTTPException(status_code=400, detail="Insufficient balance")
@@ -75,7 +75,7 @@ def transfer_money(
         db.commit()
         db.refresh(transaction)
 
-        # Mock Email Notification (Image 3 ke mutabiq)
+        # Mock email notification
         print(f"\n📧 [MOCK EMAIL] Your transfer of {amount} PKR was successful\n")
 
         return transaction

@@ -2,34 +2,34 @@ from fastapi import APIRouter, HTTPException, Depends
 from sqlalchemy.orm import Session
 from typing import List, cast
 
-# Security dependencies (JWT token se current user/admin nikalne ke liye)
+# Security dependencies (extract the current user/admin from the JWT token)
 from app.config.security import get_current_user, get_current_admin
 
 # Database session dependency
 from app.db.session import get_db
 
-# User model (type hint ke liye)
+# User model (for type hints)
 from app.models.user import UserDB
 
 # Schemas (request/response validation)
 from app.schemas.account import AccountCreate, AccountResponse
 
-# Account ka sara business logic service se aayega
+# All account business logic will come from the service
 from app.services import account_service
 
 router = APIRouter(prefix="/accounts", tags=["Accounts"])
 
 
 # ==========================================================
-# 1. POST /accounts/create -> Naya account banao
+# 1. POST /accounts/create -> Create a new account
 # ==========================================================
 @router.post("/create", response_model=AccountResponse, status_code=201)
 def create_account(
     account_data: AccountCreate,
     db: Session = Depends(get_db),
-    current_user: UserDB = Depends(get_current_user),  # Login hona zaroori hai
+    current_user: UserDB = Depends(get_current_user),  # Login is required
 ):
-    # Service ko call karo: account number generate + DB save sab wahan hoga
+    # Call the service: account-number generation and database save happen there
     return account_service.create_account(
         db=db,
         user=current_user,
@@ -38,35 +38,35 @@ def create_account(
 
 
 # ==========================================================
-# 2. GET /accounts/me -> Apne accounts dekho
-# (Yeh /{account_id} se PEHLE hona zaroori hai, warna "me" ko ID samajh lega)
+# 2. GET /accounts/me -> View your accounts
+# (This must come before /{account_id}; otherwise, "me" will be treated as an ID)
 # ==========================================================
 @router.get("/me", response_model=List[AccountResponse])
 def get_my_accounts(
     db: Session = Depends(get_db),
     current_user: UserDB = Depends(get_current_user),
 ):
-    # Sirf logged-in user ke apne accounts
+    # Accounts belonging only to the logged-in user
     return account_service.get_accounts_by_user(db, cast(int, current_user.id))
 
 
 # ==========================================================
-# 3. GET /accounts/all -> Admin apne tenant ke tamam accounts dekhe
-# (Yeh bhi /{account_id} se PEHLE hona chahiye)
+# 3. GET /accounts/all -> Admin views all accounts in their tenant
+# (This should also come before /{account_id})
 # ==========================================================
 @router.get("/all", response_model=List[AccountResponse])
 def get_all_tenant_accounts(
     db: Session = Depends(get_db),
-    current_admin: UserDB = Depends(get_current_admin),  # Sirf admin allowed
+    current_admin: UserDB = Depends(get_current_admin),  # Admin access only
 ):
-    # Admin ke tenant ke andar ke saare accounts
+    # All accounts within the admin's tenant
     return account_service.get_accounts_by_tenant(
         db, cast(int, current_admin.tenant_id)
     )
 
 
 # ==========================================================
-# 4. GET /accounts/{account_id} -> Ek specific account dekho
+# 4. GET /accounts/{account_id} -> View a specific account
 # ==========================================================
 @router.get("/{account_id}", response_model=AccountResponse)
 def get_account_by_id(
@@ -74,22 +74,22 @@ def get_account_by_id(
     db: Session = Depends(get_db),
     current_user: UserDB = Depends(get_current_user),
 ):
-    # Service se account dhundo
+    # Find the account through the service
     account = account_service.get_account_by_id(db, account_id)
 
-    # Agar account mojood nahi to 404
+    # Return 404 if the account does not exist
     if not account:
         raise HTTPException(status_code=404, detail="Account not found")
 
-    # Authorization check: kya yeh account user ka khud ka hai?
+    # Authorization check: does this account belong to the user?
     is_owner = bool(account.user_id == current_user.id)
 
-    # Ya phir user admin hai aur account usi tenant ka hai?
+    # Or is the user an admin for the account's tenant?
     is_same_tenant_admin = bool(
         current_user.role == "admin" and account.tenant_id == current_user.tenant_id
     )
 
-    # Agar dono mein se koi bhi nahi to 403 Forbidden
+    # If neither condition is met, return 403 Forbidden
     if not is_owner and not is_same_tenant_admin:
         raise HTTPException(
             status_code=403, detail="Not authorized to view this account"

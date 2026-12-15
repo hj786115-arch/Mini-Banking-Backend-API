@@ -5,7 +5,7 @@ from starlette.exceptions import HTTPException as StarletteHTTPException
 
 
 def register_exception_handlers(app):
-    """Saare custom exception handlers ko app par register karta hai."""
+    """Register all custom exception handlers with the application."""
 
     # 1. HTTP Exceptions (400, 401, 403, 404, etc.) -> Clean JSON
     @app.exception_handler(StarletteHTTPException)

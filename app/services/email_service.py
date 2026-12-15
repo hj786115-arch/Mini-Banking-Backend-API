@@ -4,32 +4,32 @@ from email.mime.text import MIMEText
 from email.mime.multipart import MIMEMultipart
 from dotenv import load_dotenv
 
-# .env file se variables load karo
+# Load variables from the .env file
 load_dotenv()
 
-# SMTP server ki settings (Gmail ke liye)
+# SMTP server settings (for Gmail)
 SMTP_HOST = "smtp.gmail.com"
 SMTP_PORT = 587
-SMTP_USER = os.getenv("SMTP_USER")  # Bhejne wali Gmail (Sender)
-SMTP_PASS = os.getenv("SMTP_PASS")  # Gmail App Password
+SMTP_USER = os.getenv("SMTP_USER")  # Gmail sender address
+SMTP_PASS = os.getenv("SMTP_PASS")  # Gmail app password
 
-# Email mode: agar .env mein EMAIL_MODE nahi likha, to default "console" (safe for dev)
-# "console" = OTP sirf terminal par print hoga, Gmail par nahi jayega
-# "smtp"    = Real email Gmail SMTP se jayegi (Production ke liye)
+# Email mode: defaults to "console" if EMAIL_MODE is absent (safe for development)
+# "console" = Print the OTP only to the terminal instead of sending Gmail
+# "smtp"    = Send the real email through Gmail SMTP (for production)
 EMAIL_MODE = os.getenv("EMAIL_MODE", "console").lower()
 
 
 def send_otp_email(receiver_email: str, otp_code: str) -> bool:
     """
-    OTP email bhejne ka main function.
-    - receiver_email: Jis user ko OTP bhejna hai (dynamic)
-    - otp_code: 6-digit OTP
+    Main function for sending an OTP email.
+    - receiver_email: The recipient's dynamic email address
+    - otp_code: The 6-digit OTP
     """
 
     # ==========================================================
     # 1) CONSOLE MODE (Development / Testing)
-    #    Yahan SMTP hit hi nahi hota, isliye Gmail par koi
-    #    bounce ya OTP nahi aayega. OTP sirf terminal mein dikhega.
+    #    No SMTP connection is made, so no email is sent or bounced.
+    #    The OTP is printed only to the terminal.
     # ==========================================================
     if EMAIL_MODE == "console":
         print("=" * 50)
@@ -40,7 +40,7 @@ def send_otp_email(receiver_email: str, otp_code: str) -> bool:
 
     # ==========================================================
     # 2) SMTP MODE (Production)
-    #    Pehle check karo ke credentials mojood hain ya nahi
+    #    Check that the required credentials are configured
     # ==========================================================
     sender = os.getenv("SMTP_FROM") or SMTP_USER
 
@@ -54,13 +54,13 @@ def send_otp_email(receiver_email: str, otp_code: str) -> bool:
         print("❌ Email send failed: SMTP_PASS is not configured")
         return False
 
-    # Email ka structure banao
+    # Build the email structure
     msg = MIMEMultipart()
-    msg["From"] = sender  # Sender = aap ki system Gmail
-    msg["To"] = receiver_email  # Receiver = user ka email (dynamic)
+    msg["From"] = sender  # Sender: the application's Gmail account
+    msg["To"] = receiver_email  # Receiver: the user's dynamic email address
     msg["Subject"] = "Your OTP Code - Mini Banking API"
 
-    # Email ka HTML body (OTP ke sath)
+    # Build the HTML email body with the OTP
     body = f"""
     <html>
         <body>
@@ -74,13 +74,13 @@ def send_otp_email(receiver_email: str, otp_code: str) -> bool:
     """
     msg.attach(MIMEText(body, "html"))
 
-    # SMTP server se connect karke email bhejo
+    # Connect to the SMTP server and send the email
     try:
-        # timeout=10 lagaya taake connection hang na ho
+        # Use a 10-second timeout to prevent an indefinite connection
         with smtplib.SMTP(SMTP_HOST, SMTP_PORT, timeout=10) as server:
-            server.starttls()  # Secure connection (TLS)
-            server.login(SMTP_USER, SMTP_PASS)  # Gmail login
-            server.send_message(msg)  # Email bhej do
+            server.starttls()  # Secure the connection with TLS
+            server.login(SMTP_USER, SMTP_PASS)  # Log in to Gmail
+            server.send_message(msg)  # Send the email
         print(f"✅ Email sent successfully to {receiver_email}")
         return True
     except Exception as e:

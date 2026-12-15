@@ -12,105 +12,105 @@ from app.services import otp_service
 
 
 # ==========================================================
-# 1. USER KO EMAIL SE DHOONDHNA
+# 1. FIND USER BY EMAIL
 # ==========================================================
 def get_user_by_email(db: Session, email: str) -> UserDB | None:
-    """Database mein email se user dhondta hai."""
+    """Find a user in the database by email."""
     return db.query(UserDB).filter(UserDB.email == email).first()
 
 
 # ==========================================================
-# 2. NAYA USER REGISTER KARNA
+# 2. REGISTER A NEW USER
 # ==========================================================
 def register_user(db: Session, user_data: UserRegister) -> UserDB:
     """
-    Naya user banata hai, password hash karta hai,
-    aur OTP bana kar bhejta hai (OTPDB mein save hota hai).
-    Agar email pehle se mojood ho to ValueError raise karta hai.
+    Creates a new user, hashes the password, and generates and sends an OTP
+    that is saved in the OTPDB table.
+    Raises ValueError if the email is already registered.
     """
-    # 1. Check karo email pehle se registered hai ya nahi
+    # 1. Check whether the email is already registered
     existing_user = get_user_by_email(db, user_data.email)
     if existing_user:
         raise ValueError("Email already registered")
 
-    # 2. Naya user object banao (abhi verified nahi hai)
+    # 2. Create a new user object (not yet verified)
     new_user = UserDB(
         name=user_data.name,
         email=user_data.email,
-        hashed_password=get_password_hash(user_data.password),  # Password hash karo
+        hashed_password=get_password_hash(user_data.password),  # Hash the password
         role=user_data.role,
         tenant_id=user_data.tenant_id,
         is_verified=False,
     )
 
     try:
-        # 3. User ko DB mein add karo aur flush karo (taake user.id mil jaye)
+        # 3. Add the user to the database and flush to obtain user.id
         db.add(new_user)
-        db.flush()  # Commit se pehle ID generate karwane ke liye
+        db.flush()  # Generate the ID before the commit
 
-        # 4. OTP banao, OTPDB mein save karo aur email/console par bhejo
+        # 4. Generate and save the OTP, then send it by email or print it to the console
         otp_service.create_and_save_otp(db, new_user)
 
-        # 5. Dono cheezein (User + OTP) ek sath commit karo
+        # 5. Commit both records (User and OTP) together
         db.commit()
-        db.refresh(new_user)  # DB se latest data wapas load karo
+        db.refresh(new_user)  # Reload the latest data from the database
 
     except Exception:
-        db.rollback()  # Koi masla ho to sab wapas rollback kar do
+        db.rollback()  # Roll back everything if an error occurs
         raise
 
     return new_user
 
 
 # ==========================================================
-# 3. OTP VERIFY KARNA
+# 3. VERIFY OTP
 # ==========================================================
 def verify_user(db: Session, email: str, otp_code: str) -> None:
     """
-    User ka OTP verify karta hai.
-    Masla ho to ValueError raise karta hai.
+    Verifies the user's OTP.
+    Raises ValueError if verification fails.
     """
-    # 1. User dhundo
+    # 1. Find the user
     user = get_user_by_email(db, email)
     if user is None:
         raise ValueError("User not found")
 
-    # 2. Agar pehle se verified hai to dobara verify ki zaroorat nahi
+    # 2. Skip verification if the user is already verified
     if getattr(user, "is_verified", False):
         raise ValueError("User already verified")
 
-    # 3. OTP service se verify karwao
+    # 3. Verify through the OTP service
     success, error_message = otp_service.verify_user_otp(db, user, otp_code)
     if not success:
         raise ValueError(error_message)
 
-    # 4. Sab theek raha to changes save kar do (is_verified=True, OTP used)
+    # 4. Save changes if successful (set is_verified=True and mark the OTP as used)
     db.commit()
 
 
 # ==========================================================
-# 4. LOGIN KARNA AUR JWT TOKEN DENA
+# 4. LOGIN AND ISSUE JWT TOKEN
 # ==========================================================
 def login_user(db: Session, email: str, password: str) -> str:
     """
-    Email aur password check karta hai.
-    Sahi hone par JWT access token return karta hai.
+    Checks the email and password.
+    Returns a JWT access token when credentials are valid.
     """
-    # 1. User dhundo
+    # 1. Find the user
     user = get_user_by_email(db, email)
     if not user:
         raise ValueError("Incorrect email or password")
 
-    # 2. Password verify karo
+    # 2. Verify the password
     hashed_password = getattr(user, "hashed_password", None)
     if not hashed_password or not verify_password(password, hashed_password):
         raise ValueError("Incorrect email or password")
 
-    # 3. Check karo account verified hai ya nahi
+    # 3. Check whether the account is verified
     if not getattr(user, "is_verified", False):
         raise ValueError("Please verify your account with OTP first")
 
-    # 4. JWT token banao (email, role, tenant_id ke sath)
+    # 4. Create a JWT token with email, role, and tenant_id
     access_token = create_access_token(
         data={
             "sub": user.email,

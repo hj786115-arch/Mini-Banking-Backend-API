@@ -7,7 +7,7 @@ from sqlalchemy.orm import Session
 from app.db.session import get_db
 from app.schemas.auth import UserRegister, OTPVerify, TokenResponse
 
-# Sara business logic ab auth_service se aayega
+# All authentication business logic now comes from auth_service
 from app.services import auth_service
 
 router = APIRouter(prefix="/auth", tags=["Authentication"])
@@ -22,16 +22,16 @@ def register(
     db: Annotated[Session, Depends(get_db)],
 ):
     try:
-        # Service ko call karo: duplicate check, password hash, user save,
-        # OTP generate + DB save + email/console par bhejna — sab wahan hota hai
+        # Call the service: duplicate check, password hash, user save,
+        # OTP generation and database/email or console delivery happen there
         auth_service.register_user(db, user_data)
 
     except ValueError as e:
-        # Agar email pehle se registered hai to 400 Bad Request
+        # Return 400 Bad Request if the email is already registered
         raise HTTPException(status_code=400, detail=str(e))
 
     except Exception:
-        # Koi aur unexpected DB error ho to 500
+        # Return 500 for any other unexpected database error
         raise HTTPException(status_code=500, detail="Registration failed")
 
     return {"message": "User registered. Please check console/email for OTP."}
@@ -46,12 +46,12 @@ def verify_otp(
     db: Annotated[Session, Depends(get_db)],
 ):
     try:
-        # Service OTP verify karegi (match, expiry, used status) aur user verified karegi
+        # The service verifies the OTP (match, expiry, and used status) and verifies the user
         auth_service.verify_user(db, data.email, data.otp_code)
 
     except ValueError as e:
         message = str(e)
-        # User na mile to 404, baqi OTP errors par 400
+        # Return 404 if the user is not found; return 400 for other OTP errors
         if message == "User not found":
             raise HTTPException(status_code=404, detail=message)
         raise HTTPException(status_code=400, detail=message)
@@ -68,8 +68,8 @@ def login(
     db: Session = Depends(get_db),
 ):
     try:
-        # Service email/password check karegi, verified status dekhegi,
-        # aur JWT token bana kar degi
+        # The service checks the email/password, verifies account status,
+        # and generates a JWT token
         access_token = auth_service.login_user(
             db=db,
             email=form_data.username,
@@ -78,10 +78,10 @@ def login(
 
     except ValueError as e:
         message = str(e)
-        # Galat email/password par 401 Unauthorized
+        # Return 401 Unauthorized for an incorrect email/password
         if message == "Incorrect email or password":
             raise HTTPException(status_code=401, detail=message)
-        # Account verify nahi hua to 403 Forbidden
+        # Return 403 Forbidden if the account is not verified
         if message == "Please verify your account with OTP first":
             raise HTTPException(status_code=403, detail=message)
         raise HTTPException(status_code=400, detail=message)

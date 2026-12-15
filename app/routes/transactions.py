@@ -40,7 +40,7 @@ def get_my_transactions(
     db: Session = Depends(get_db),
     current_user: UserDB = Depends(get_current_user),
 ):
-    # Woh transactions jinme current user ka koi account involved ho
+    # Transactions in which one of the current user's accounts is involved
     from app.models.account import BankAccountDB
 
     my_account_ids = [
@@ -71,7 +71,7 @@ def get_all_tenant_transactions(
     db: Session = Depends(get_db),
     current_admin: UserDB = Depends(get_current_admin),
 ):
-    # Admin sirf apne tenant ke transactions dekh sakta hai
+    # An admin can view transactions only for their own tenant
     transactions = (
         db.query(TransactionDB)
         .filter(TransactionDB.tenant_id == current_admin.tenant_id)

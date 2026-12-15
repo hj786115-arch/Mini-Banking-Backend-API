@@ -14,22 +14,22 @@ router = APIRouter(prefix="/webhooks", tags=["Webhooks"])
 @router.post("/deposit", response_model=TransactionResponse, status_code=201)
 def deposit_webhook(payload: DepositWebhookRequest, db: Session = Depends(get_db)):
 
-    # ADDED: Debugging event value
+    # Log the incoming event value for debugging
     print(f"Received webhook event: {payload.event}")
 
-    # Sirf deposit.success event handle karte hain
+    # Handle only the deposit.success event
     if payload.event != "deposit.success":
         raise HTTPException(
             status_code=400, detail=f"Unsupported event type: {payload.event}"
         )
 
-    # ADDED: Validate deposit amount
+    # Validate the deposit amount
     if payload.amount <= Decimal("0"):
         raise HTTPException(
             status_code=400, detail="Deposit amount must be greater than zero"
         )
 
-    # Account dhoondo
+    # Find the account
     account = (
         db.query(BankAccountDB).filter(BankAccountDB.id == payload.account_id).first()
     )
@@ -38,10 +38,10 @@ def deposit_webhook(payload: DepositWebhookRequest, db: Session = Depends(get_db
         raise HTTPException(status_code=404, detail="Account not found")
 
     try:
-        # Balance add karo
+        # Add to the balance
         setattr(account, "balance", getattr(account, "balance") + payload.amount)
 
-        # Transaction record banao
+        # Create the transaction record
         transaction = TransactionDB(
             from_account_id=None,
             to_account_id=account.id,
