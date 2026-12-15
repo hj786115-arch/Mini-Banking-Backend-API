@@ -11,5 +11,6 @@ class BankAccountDB(Base):
     balance = Column(Numeric(12, 2), default=0.00)
     account_type = Column(String, default="savings")
     user_id = Column(Integer, ForeignKey("users.id"), nullable=False)
+    tenant_id = Column(Integer, ForeignKey("tenants.id"), nullable=False)
 
     owner = relationship("UserDB", back_populates="accounts")

@@ -5,7 +5,6 @@ from typing import Literal
 
 class AccountCreate(BaseModel):
     account_type: Literal["savings", "current"] = "savings"
-    initial_deposit: Decimal = Field(default=Decimal("0.0"), ge=0)
 
 
 class AccountResponse(BaseModel):
@@ -14,4 +13,6 @@ class AccountResponse(BaseModel):
     balance: Decimal
     account_type: str
     user_id: int
+    tenant_id: int
+
     model_config = ConfigDict(from_attributes=True)

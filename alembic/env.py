@@ -11,10 +11,13 @@ load_dotenv()
 # 2. Root folder ko sys.path mein add karo
 sys.path.append(os.path.abspath(os.path.join(os.path.dirname(__file__), "..")))
 
-# 3. Apne models import karo
+# 3. Apne SAARE models import karo (OTPDB aur TransactionDB bhi!)
 from app.db.base import Base
 from app.models.user import UserDB
 from app.models.account import BankAccountDB
+from app.models.tenant import TenantDB
+from app.models.transaction import TransactionDB  # <-- Yeh add kiya
+from app.models.otp import OTPDB  # <-- Yeh add kiya
 from app.db.session import DATABASE_URL
 
 config = context.config
@@ -41,9 +44,13 @@ def run_migrations_offline() -> None:
 
 
 def run_migrations_online() -> None:
-    # Yahan direct DATABASE_URL use ho raha hai
     assert DATABASE_URL is not None
-    connectable = create_engine(DATABASE_URL, poolclass=pool.NullPool)
+    # pool_pre_ping=True add kiya taake Neon ki dead connection fix ho
+    connectable = create_engine(
+        DATABASE_URL,
+        poolclass=pool.NullPool,
+        pool_pre_ping=True,  # <-- Yeh add kiya
+    )
 
     with connectable.connect() as connection:
         context.configure(connection=connection, target_metadata=target_metadata)
