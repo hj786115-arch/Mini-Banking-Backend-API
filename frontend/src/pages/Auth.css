@@ -1,0 +1,957 @@
+
+/* =========================================
+   ORVIAN BANK - GLOBAL AUTHENTICATION
+========================================= */
+
+* {
+    box-sizing: border-box;
+}
+
+.auth-container {
+    min-height: 100vh;
+    display: flex;
+    align-items: stretch;
+    justify-content: center;
+    background: #f4f1f8;
+    font-family: Arial, sans-serif;
+}
+
+.auth-layout {
+    min-height: 100vh;
+    width: 100%;
+    display: grid;
+    grid-template-columns: 1fr 1fr;
+}
+
+/* =========================================
+   GENERIC AUTH BRAND PANEL
+========================================= */
+
+.auth-brand-panel {
+    background: linear-gradient(145deg, #1b0d32, #32174f, #512b76);
+    color: white;
+    padding: 60px;
+    display: flex;
+    flex-direction: column;
+    justify-content: space-between;
+}
+
+.auth-brand {
+    font-size: 25px;
+    font-weight: 700;
+    letter-spacing: 1px;
+}
+
+.auth-brand-content {
+    max-width: 480px;
+}
+
+.auth-brand-content h1 {
+    font-size: 42px;
+    line-height: 1.25;
+    margin-bottom: 20px;
+    color: white;
+}
+
+.auth-brand-content p {
+    font-size: 16px;
+    line-height: 1.8;
+    color: #d8cce5;
+}
+
+.auth-brand-footer {
+    color: #cbbadd;
+    font-size: 13px;
+}
+
+/* =========================================
+   GENERIC AUTH FORM PANEL
+========================================= */
+
+.auth-form-panel {
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    padding: 40px;
+    background: #ffffff;
+}
+
+.auth-card {
+    width: 100%;
+    max-width: 440px;
+    padding: 20px;
+    background: white;
+}
+
+.auth-card h1 {
+    margin-bottom: 10px;
+    color: #26183a;
+    font-size: 30px;
+    font-weight: 700;
+}
+
+.auth-card > p {
+    color: #81798a;
+    margin-bottom: 28px;
+    line-height: 1.6;
+}
+
+/* =========================================
+   GENERIC AUTH FORM
+   OTP / FORGOT PASSWORD / RESET PASSWORD
+========================================= */
+
+.auth-card form {
+    display: flex;
+    flex-direction: column;
+    gap: 12px;
+}
+
+.auth-card label {
+    font-weight: 600;
+    color: #352744;
+    font-size: 14px;
+}
+
+.auth-card input {
+    width: 100%;
+    padding: 13px 14px;
+    border: 1px solid #e3dce9;
+    border-radius: 8px;
+    font-size: 15px;
+    color: #291d36;
+    background: #ffffff;
+    outline: none;
+    transition: border-color 0.2s, box-shadow 0.2s;
+}
+
+.auth-card input:focus {
+    border-color: #8655b5;
+    box-shadow: 0 0 0 3px rgba(134, 85, 181, 0.12);
+}
+
+.auth-card input:disabled {
+    background: #f1edf5;
+    cursor: not-allowed;
+}
+
+/* =========================================
+   GENERIC AUTH BUTTON
+========================================= */
+
+.auth-card button[type="submit"] {
+    width: 100%;
+    padding: 14px;
+    margin-top: 10px;
+    border: none;
+    border-radius: 8px;
+    background: linear-gradient(110deg, #60348a, #9861c7);
+    color: white;
+    font-size: 16px;
+    font-weight: 600;
+    cursor: pointer;
+    transition: transform 0.25s ease, box-shadow 0.25s ease;
+}
+
+.auth-card button[type="submit"]:hover:not(:disabled) {
+    transform: translateY(-2px);
+    box-shadow: 0 8px 18px rgba(99, 53, 142, 0.22);
+}
+
+.auth-card button:disabled {
+    opacity: 0.6;
+    cursor: not-allowed;
+}
+
+/* =========================================
+   ERROR AND SUCCESS MESSAGES
+========================================= */
+
+.auth-error {
+    color: #dc2626 !important;
+    margin: 0 !important;
+    font-size: 14px;
+}
+
+.auth-success {
+    color: #16a34a !important;
+    margin: 0 !important;
+    font-size: 14px;
+}
+
+/* =========================================
+   RESEND OTP SECTION
+========================================= */
+
+.resend-section {
+    margin-top: 20px;
+    text-align: center;
+}
+
+.resend-section p {
+    margin-bottom: 10px;
+}
+
+.resend-section button {
+    background: #60348a;
+    width: 100%;
+    color: white;
+    border: none;
+    border-radius: 8px;
+    padding: 12px;
+    cursor: pointer;
+}
+
+.resend-section button:disabled {
+    opacity: 0.6;
+    cursor: not-allowed;
+}
+
+/* =========================================
+   FORGOT PASSWORD LINK
+========================================= */
+
+.forgot-password-link {
+    display: flex;
+    justify-content: flex-end;
+    margin: 8px 0 16px;
+}
+
+.forgot-password-link button {
+    background: none;
+    border: none;
+    color: #75449f;
+    padding: 0;
+    cursor: pointer;
+    font-size: 14px;
+}
+
+.forgot-password-link button:hover {
+    color: #a16bc9;
+    text-decoration: underline;
+}
+
+/* =========================================
+   GENERIC SIGNUP / LOGIN NAVIGATION
+========================================= */
+
+.auth-switch {
+    margin-top: 24px;
+    text-align: center;
+    color: #81798a;
+    font-size: 14px;
+}
+
+.auth-switch button {
+    background: none;
+    border: none;
+    color: #75449f;
+    font-weight: 600;
+    cursor: pointer;
+    padding: 0;
+    font-size: 14px;
+}
+
+.auth-switch button:hover {
+    text-decoration: underline;
+}
+
+/* =========================================
+   ORVIAN BANK - MAIN AUTH LAYOUT
+========================================= */
+
+.orvian-auth-page {
+    min-height: 100vh;
+    width: 100%;
+    padding: 22px;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    background: #f4f1f8;
+    font-family: Arial, sans-serif;
+}
+
+.orvian-auth-layout {
+    width: 100%;
+    max-width: 1450px;
+    min-height: 760px;
+    display: grid;
+    grid-template-columns: 1fr 1fr;
+    overflow: hidden;
+    border-radius: 22px;
+    background: #ffffff;
+    box-shadow: 0 22px 65px rgba(39, 19, 65, 0.13);
+}
+
+/* =========================================
+   LEFT BRANDING PANEL
+========================================= */
+
+.orvian-brand-panel {
+    position: relative;
+    display: flex;
+    flex-direction: column;
+    justify-content: space-between;
+    overflow: hidden;
+    padding: 45px;
+    color: #ffffff;
+    background:
+        radial-gradient(
+            circle at 75% 75%,
+            rgba(167, 111, 218, 0.3),
+            transparent 34%
+        ),
+        linear-gradient(145deg, #1b0d32, #32174f 55%, #512b76);
+}
+
+.orvian-brand {
+    position: relative;
+    z-index: 2;
+    display: flex;
+    align-items: center;
+    gap: 12px;
+    color: #ffffff;
+    font-size: 21px;
+    font-weight: 800;
+    letter-spacing: 2px;
+}
+
+.orvian-brand-icon {
+    width: 42px;
+    height: 42px;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    border: 1px solid rgba(255, 255, 255, 0.55);
+    border-radius: 12px;
+    background: rgba(255, 255, 255, 0.1);
+    color: #ffffff;
+    font-size: 25px;
+    font-weight: 700;
+}
+
+.orvian-brand-content {
+    position: relative;
+    z-index: 2;
+    margin-top: 25px;
+}
+
+.orvian-eyebrow {
+    display: block;
+    color: #c9a8ed;
+    font-size: 11px;
+    font-weight: 700;
+    letter-spacing: 2px;
+}
+
+.orvian-brand-content h1 {
+    max-width: 490px;
+    margin: 18px 0;
+    color: #ffffff;
+    font-size: clamp(38px, 4vw, 55px);
+    line-height: 1.13;
+    font-weight: 750;
+}
+
+.orvian-brand-content h1 span {
+    display: block;
+    color: #d1a9ff;
+}
+
+.orvian-brand-content p {
+    max-width: 400px;
+    color: #d8cce5;
+    font-size: 15px;
+    line-height: 1.8;
+}
+
+.orvian-brand-footer {
+    position: relative;
+    z-index: 2;
+    color: #cbbadd;
+    font-size: 12px;
+}
+
+/* =========================================
+   BANKING VISUAL
+========================================= */
+
+.orvian-visual {
+    position: relative;
+    min-height: 285px;
+    margin-top: 20px;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+}
+
+.orvian-visual-glow {
+    position: absolute;
+    width: 290px;
+    height: 290px;
+    border-radius: 50%;
+    background: rgba(171, 112, 225, 0.13);
+    filter: blur(25px);
+}
+
+.orvian-phone {
+    position: relative;
+    z-index: 2;
+    width: 245px;
+    min-height: 265px;
+    padding: 20px;
+    border: 1px solid rgba(255, 255, 255, 0.3);
+    border-radius: 23px;
+    background: linear-gradient(
+        145deg,
+        rgba(255, 255, 255, 0.22),
+        rgba(255, 255, 255, 0.08)
+    );
+    backdrop-filter: blur(14px);
+    box-shadow: 0 25px 55px rgba(0, 0, 0, 0.25);
+    transform: rotate(-5deg);
+    transition: transform 0.4s ease;
+}
+
+.orvian-phone:hover {
+    transform: rotate(0deg) translateY(-7px);
+}
+
+.orvian-phone-top,
+.orvian-card-top,
+.orvian-card-bottom,
+.orvian-phone-bottom {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+}
+
+.orvian-phone-top {
+    color: #ffffff;
+    font-size: 11px;
+    font-weight: 800;
+    letter-spacing: 1.5px;
+}
+
+.orvian-status-dot {
+    width: 8px;
+    height: 8px;
+    border-radius: 50%;
+    background: #c6a0f0;
+    box-shadow: 0 0 10px rgba(198, 160, 240, 0.8);
+}
+
+.orvian-balance-label {
+    margin-top: 22px;
+    color: #e0d3ed;
+    font-size: 9px;
+    letter-spacing: 1.5px;
+}
+
+.orvian-balance {
+    margin-top: 6px;
+    color: #ffffff;
+    font-size: 23px;
+    font-weight: 750;
+}
+
+.orvian-card {
+    margin-top: 17px;
+    padding: 15px;
+    border: 1px solid rgba(255, 255, 255, 0.3);
+    border-radius: 12px;
+    background: linear-gradient(120deg, #70469a, #a276c5);
+    box-shadow: 0 10px 20px rgba(0, 0, 0, 0.15);
+}
+
+.orvian-card-top {
+    color: #ffffff;
+    font-size: 9px;
+    font-weight: 700;
+    letter-spacing: 1px;
+}
+
+.orvian-card-number {
+    margin: 19px 0 15px;
+    color: #ffffff;
+    font-size: 11px;
+    letter-spacing: 1.5px;
+}
+
+.orvian-card-bottom {
+    color: #eee2f7;
+    font-size: 8px;
+    letter-spacing: 1px;
+}
+
+.orvian-phone-bottom {
+    margin-top: 15px;
+    color: #e7d9f3;
+    font-size: 9px;
+}
+
+.orvian-floating-card {
+    position: absolute;
+    z-index: 3;
+    right: 2%;
+    bottom: 12px;
+    display: flex;
+    align-items: center;
+    gap: 10px;
+    padding: 13px 16px;
+    border: 1px solid rgba(255, 255, 255, 0.25);
+    border-radius: 12px;
+    background: rgba(255, 255, 255, 0.15);
+    backdrop-filter: blur(12px);
+    animation: orvianFloat 3s ease-in-out infinite;
+}
+
+.orvian-floating-icon {
+    width: 32px;
+    height: 32px;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    border-radius: 9px;
+    background: rgba(255, 255, 255, 0.2);
+    color: #ffffff;
+    font-size: 20px;
+}
+
+.orvian-floating-card strong,
+.orvian-floating-card small {
+    display: block;
+}
+
+.orvian-floating-card strong {
+    color: #ffffff;
+    font-size: 11px;
+}
+
+.orvian-floating-card small {
+    margin-top: 4px;
+    color: #e0d3ed;
+    font-size: 9px;
+}
+
+@keyframes orvianFloat {
+    0%, 100% {
+        transform: translateY(0);
+    }
+
+    50% {
+        transform: translateY(-8px);
+    }
+}
+
+/* =========================================
+   RIGHT FORM PANEL
+========================================= */
+
+.orvian-form-panel {
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    padding: 55px;
+    background: #ffffff;
+}
+
+.orvian-login-card {
+    width: 100%;
+    max-width: 420px;
+    margin: 0 auto;
+}
+
+.orvian-form-heading {
+    margin-bottom: 32px;
+}
+
+.orvian-form-heading .orvian-eyebrow {
+    color: #8655b5;
+}
+
+.orvian-form-heading h2 {
+    margin: 13px 0 9px;
+    color: #26183a;
+    font-size: 42px;
+    font-weight: 750;
+    letter-spacing: -1px;
+}
+
+.orvian-form-heading p {
+    margin: 0;
+    color: #81798a;
+    font-size: 14px;
+    line-height: 1.8;
+}
+
+/* =========================================
+   FORM INPUT FIELDS
+========================================= */
+
+.orvian-login-card form {
+    display: flex;
+    flex-direction: column;
+    gap: 19px;
+}
+
+.orvian-field {
+    display: flex;
+    flex-direction: column;
+    align-items: stretch;
+    gap: 9px;
+    width: 100%;
+    text-align: left;
+}
+
+.orvian-field label {
+    color: #352744;
+    font-size: 13px;
+    font-weight: 650;
+    text-align: left;
+}
+
+.orvian-field input {
+    width: 100%;
+    height: 51px;
+    padding: 0 15px;
+    border: 1px solid #e3dce9;
+    border-radius: 9px;
+    outline: none;
+    background: #fcfbfd;
+    color: #291d36;
+    font-size: 14px;
+    transition:
+        border-color 0.25s ease,
+        box-shadow 0.25s ease,
+        background 0.25s ease;
+}
+
+.orvian-field input::placeholder {
+    color: #aaa1b3;
+}
+
+.orvian-field input:focus {
+    border-color: #8655b5;
+    background: #ffffff;
+    box-shadow: 0 0 0 4px rgba(134, 85, 181, 0.11);
+}
+
+.orvian-field input:disabled {
+    opacity: 0.65;
+    cursor: not-allowed;
+}
+
+/* =========================================
+   FORGOT PASSWORD
+========================================= */
+
+.orvian-forgot-row {
+    display: flex;
+    justify-content: flex-end;
+    margin-top: -7px;
+}
+
+.orvian-text-link {
+    position: relative;
+    padding: 3px 0;
+    border: none;
+    background: transparent;
+    color: #75449f;
+    font-size: 13px;
+    font-weight: 700;
+    cursor: pointer;
+    transition: color 0.25s ease, transform 0.25s ease;
+}
+
+.orvian-text-link::after {
+    content: "";
+    position: absolute;
+    left: 0;
+    bottom: 0;
+    width: 100%;
+    height: 2px;
+    background: #9861c7;
+    transform: scaleX(0);
+    transform-origin: right;
+    transition: transform 0.3s ease;
+}
+
+.orvian-text-link:hover {
+    color: #a16bc9;
+    transform: translateY(-2px);
+}
+
+.orvian-text-link:hover::after {
+    transform: scaleX(1);
+    transform-origin: left;
+}
+
+/* =========================================
+   SUBMIT BUTTON
+========================================= */
+
+.orvian-submit-button {
+    width: 100%;
+    min-height: 53px;
+    margin-top: 3px;
+    padding: 0 20px;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    gap: 12px;
+    border: none;
+    border-radius: 9px;
+    background: linear-gradient(110deg, #60348a, #9861c7);
+    color: #ffffff;
+    font-size: 15px;
+    font-weight: 750;
+    cursor: pointer;
+    box-shadow: 0 9px 20px rgba(99, 53, 142, 0.2);
+    transition:
+        transform 0.25s ease,
+        box-shadow 0.25s ease,
+        filter 0.25s ease;
+}
+
+.orvian-submit-button span {
+    font-size: 20px;
+    transition: transform 0.25s ease;
+}
+
+.orvian-submit-button:hover:not(:disabled) {
+    transform: translateY(-3px);
+    box-shadow: 0 13px 25px rgba(99, 53, 142, 0.3);
+    filter: brightness(1.08);
+}
+
+.orvian-submit-button:hover:not(:disabled) span {
+    transform: translateX(5px);
+}
+
+.orvian-submit-button:active:not(:disabled) {
+    transform: translateY(0) scale(0.99);
+}
+
+.orvian-submit-button:disabled {
+    opacity: 0.65;
+    cursor: not-allowed;
+}
+
+/* =========================================
+   ERROR MESSAGE
+========================================= */
+
+.orvian-error {
+    margin: 0;
+    color: #dc2626;
+    font-size: 13px;
+    line-height: 1.5;
+}
+
+/* =========================================
+   SIGNUP / LOGIN NAVIGATION
+========================================= */
+
+.orvian-signup-option {
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    flex-wrap: wrap;
+    gap: 6px;
+    margin-top: 28px;
+    color: #81798a;
+    font-size: 13px;
+}
+
+.orvian-form-footer {
+    margin-top: 45px;
+    color: #a29aaa;
+    font-size: 11px;
+    text-align: center;
+}
+
+/* =========================================
+   SIGNUP FORM ADJUSTMENTS
+========================================= */
+
+.orvian-login-card:has(#signup-name) .orvian-form-heading {
+    margin-bottom: 24px;
+}
+
+.orvian-login-card:has(#signup-name) form {
+    gap: 15px;
+}
+
+.orvian-login-card:has(#signup-name) .orvian-form-footer {
+    margin-top: 30px;
+}
+
+/* =========================================
+   MOBILE BRAND
+========================================= */
+
+.orvian-mobile-brand {
+    display: none;
+}
+
+/* =========================================
+   RESPONSIVE DESIGN
+========================================= */
+
+@media (max-width: 1050px) {
+    .orvian-brand-panel {
+        padding: 32px;
+    }
+
+    .orvian-form-panel {
+        padding: 35px;
+    }
+
+    .orvian-floating-card {
+        right: 0;
+    }
+
+    .orvian-brand-content h1 {
+        font-size: 40px;
+    }
+}
+
+@media (max-width: 800px) {
+    .orvian-auth-page {
+        padding: 0;
+        background: #ffffff;
+    }
+
+    .orvian-auth-layout {
+        min-height: 100vh;
+        grid-template-columns: 1fr;
+        border-radius: 0;
+        box-shadow: none;
+    }
+
+    .orvian-brand-panel {
+        display: none;
+    }
+
+    .orvian-form-panel {
+        min-height: 100vh;
+        padding: 45px 30px;
+    }
+
+    .orvian-login-card {
+        max-width: 450px;
+    }
+
+    .orvian-mobile-brand {
+        display: flex;
+        align-items: center;
+        gap: 11px;
+        margin-bottom: 45px;
+        color: #32174f;
+        font-size: 18px;
+        font-weight: 800;
+        letter-spacing: 1.5px;
+    }
+
+    .orvian-mobile-brand .orvian-brand-icon {
+        border-color: #60348a;
+        background: #60348a;
+    }
+}
+
+@media (max-width: 480px) {
+    .orvian-form-panel {
+        padding: 30px 23px;
+    }
+
+    .orvian-mobile-brand {
+        margin-bottom: 38px;
+    }
+
+    .orvian-form-heading h2 {
+        font-size: 35px;
+    }
+
+    .orvian-form-heading {
+        margin-bottom: 27px;
+    }
+
+    .orvian-form-footer {
+        margin-top: 35px;
+    }
+}
+
+/* =========================================
+   ACCESSIBILITY - REDUCED MOTION
+========================================= */
+
+@media (prefers-reduced-motion: reduce) {
+    .orvian-auth-layout *,
+    .orvian-auth-layout *::before,
+    .orvian-auth-layout *::after {
+        animation-duration: 0.01ms !important;
+        animation-iteration-count: 1 !important;
+        transition-duration: 0.01ms !important;
+    }
+}
+
+/* =========================================
+   ORVIAN LOGIN / SIGNUP SMOOTH FLOW
+========================================= */
+
+.auth-flow-stage {
+    position: relative;
+    width: 100%;
+    min-height: 100vh;
+    height: 100vh;
+    overflow: hidden;
+    isolation: isolate;
+    background: #ffffff;
+}
+
+.auth-flow-panel {
+    position: absolute;
+    inset: 0;
+    width: 100%;
+    height: 100%;
+    min-height: 100vh;
+
+    transition:
+        transform 750ms cubic-bezier(0.22, 1, 0.36, 1);
+
+    will-change: transform;
+    backface-visibility: hidden;
+}
+
+/* Currently visible screen */
+
+.auth-flow-active {
+    transform: translate3d(0, 0, 0);
+    z-index: 2;
+    pointer-events: auto;
+}
+
+/* Login moves out to the left */
+
+.auth-flow-left {
+    transform: translate3d(-100%, 0, 0);
+    z-index: 1;
+    pointer-events: none;
+}
+
+/* Signup enters from the right */
+
+.auth-flow-right {
+    transform: translate3d(100%, 0, 0);
+    z-index: 1;
+    pointer-events: none;
+}
+
+/* Reduced motion accessibility */
+
+@media (prefers-reduced-motion: reduce) {
+    .auth-flow-panel {
+        transition: none;
+    }
+}

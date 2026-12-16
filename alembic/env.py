@@ -1,5 +1,6 @@
 import os
 import sys
+from app.models.refresh_token import RefreshTokenDB
 from dotenv import load_dotenv
 from logging.config import fileConfig
 from sqlalchemy import create_engine, pool

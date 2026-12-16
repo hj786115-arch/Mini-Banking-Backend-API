@@ -11,14 +11,21 @@ class OTPDB(Base):
     user_id = Column(Integer, ForeignKey("users.id"), nullable=False)
     otp_code = Column(String, nullable=False)
 
-    # CHANGED: timezone=True added to support timezone-aware UTC datetime
+    # CHANGED: timezone-aware UTC datetime
     expires_at = Column(DateTime(timezone=True), nullable=False)
 
     is_used = Column(Boolean, default=False)
 
-    # CHANGED: timezone=True added for consistent UTC timestamps
+    # CHANGED: timezone-aware UTC timestamp
     created_at = Column(
         DateTime(timezone=True), default=lambda: datetime.now(timezone.utc)
+    )
+
+    # ADDED: OTP purpose distinguishes signup and password reset
+    purpose = Column(
+        String(30),
+        nullable=False,
+        default="signup",
     )
 
     user = relationship("UserDB")
