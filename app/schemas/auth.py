@@ -1,48 +1,68 @@
-from pydantic import BaseModel, EmailStr, Field
+from typing import Any, Literal
+
+from pydantic import BaseModel, ConfigDict, EmailStr, Field, field_validator
 
 
-# Registration request data
+# ==========================================================
+# 1. USER REGISTRATION
+# ==========================================================
 class UserRegister(BaseModel):
-    name: str = Field(..., min_length=2)
+    name: str = Field(min_length=2, max_length=50)
     email: EmailStr
-    password: str = Field(..., min_length=6)
+    password: str = Field(min_length=8, max_length=128)
+    branch_id: int | None = Field(default=None, ge=1)
+
+    @field_validator("name")
+    @classmethod
+    def normalize_name(cls, value: str) -> str:
+        return value.strip()
 
 
-# OTP verification request data
+# ==========================================================
+# 2. OTP VERIFICATION
+# ==========================================================
 class OTPVerify(BaseModel):
     email: EmailStr
-    otp_code: str = Field(..., min_length=6, max_length=6)
+    otp_code: str = Field(min_length=6, max_length=6, pattern=r"^\d{6}$")
 
 
-# Resend OTP request
+# ==========================================================
+# 3. RESEND OTP
+# ==========================================================
 class OTPResendRequest(BaseModel):
     email: EmailStr
 
 
-# Login and refresh response
+# ==========================================================
+# 4. TOKEN RESPONSE
+# ==========================================================
 class TokenResponse(BaseModel):
     access_token: str
-    refresh_token: str
     token_type: str = "bearer"
 
 
-# Refresh token request
-class RefreshTokenRequest(BaseModel):
-    refresh_token: str = Field(..., min_length=1)
+class AuthenticatedUserResponse(BaseModel):
+    id: int
+    name: str
+    email: EmailStr
+    role: Literal["user", "admin"]
+    tenant_id: int | None
+    branch_id: int | None
+
+    model_config = ConfigDict(from_attributes=True)
 
 
-# Logout request
-class LogoutRequest(BaseModel):
-    refresh_token: str = Field(..., min_length=1)
-
-
-# ADDED: Forgot password request
+# ==========================================================
+# 5. FORGOT PASSWORD
+# ==========================================================
 class ForgotPasswordRequest(BaseModel):
     email: EmailStr
 
 
-# ADDED: Reset password request
+# ==========================================================
+# 6. RESET PASSWORD
+# ==========================================================
 class ResetPasswordRequest(BaseModel):
     email: EmailStr
-    otp_code: str = Field(..., min_length=6, max_length=6)
-    new_password: str = Field(..., min_length=8)
+    otp_code: str = Field(min_length=6, max_length=6, pattern=r"^\d{6}$")
+    new_password: str = Field(min_length=8, max_length=128)

@@ -3,7 +3,7 @@ import { useState } from 'react';
 import { loginUser } from '../services/authService';
 
 interface LoginProps {
-    onLoginSuccess: () => void;
+    onLoginSuccess: () => void | Promise<void>;
     onSignupClick: () => void;
     onForgotPasswordClick: () => void;
 }
@@ -25,13 +25,8 @@ function Login({
         setLoading(true);
 
         try {
-            const tokens = await loginUser(email, password);
-
-            // Existing backend token storage
-            sessionStorage.setItem('access_token', tokens.access_token);
-            sessionStorage.setItem('refresh_token', tokens.refresh_token);
-
-            onLoginSuccess();
+            await loginUser(email, password);
+            await onLoginSuccess();
         } catch (err) {
             setError(
                 err instanceof Error

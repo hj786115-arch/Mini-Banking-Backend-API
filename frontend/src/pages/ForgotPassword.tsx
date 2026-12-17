@@ -1,6 +1,7 @@
 
 import { useState } from 'react';
 import { forgotPassword } from '../services/authService';
+import AuthSplitLayout from '../components/AuthSplitLayout';
 
 interface ForgotPasswordProps {
     onSuccess: (email: string) => void;
@@ -40,51 +41,52 @@ function ForgotPassword({
     }
 
     return (
-        <div className="auth-container">
-            <div className="auth-card">
-                <h1>Forgot Password?</h1>
-
-                <p>
-                    Enter your registered email address to receive
-                    a password reset code.
-                </p>
-
-                <form onSubmit={handleForgotPassword}>
-                    <label>Email Address</label>
-
+        <AuthSplitLayout
+            brandEyebrow="ACCOUNT RECOVERY"
+            brandTitle="A secure way"
+            brandHighlight=" back in."
+            brandDescription="We will help you regain access with a one-time code sent to your registered email."
+            formEyebrow="PASSWORD HELP"
+            formTitle="Forgot password?"
+            formDescription="Enter your registered email address to receive a reset code."
+        >
+            <form onSubmit={handleForgotPassword}>
+                <div className="orvian-field">
+                    <label htmlFor="forgot-email">Email address</label>
                     <input
+                        id="forgot-email"
                         type="email"
                         placeholder="Enter your registered email"
                         value={email}
-                        onChange={(event) =>
-                            setEmail(event.target.value)
-                        }
+                        onChange={(event) => setEmail(event.target.value)}
+                        autoComplete="email"
                         required
                     />
-
-                    {error && (
-                        <p className="auth-error">{error}</p>
-                    )}
-
-                    <button type="submit" disabled={loading}>
-                        {loading
-                            ? 'Sending Request...'
-                            : 'Send Reset Code'}
-                    </button>
-                </form>
-
-                <div className="auth-switch">
-                    <span>Remember your password? </span>
-
-                    <button
-                        type="button"
-                        onClick={onLoginClick}
-                    >
-                        Back to Login
-                    </button>
                 </div>
+
+                {error && <p className="orvian-error" role="alert">{error}</p>}
+
+                <button
+                    className="orvian-submit-button"
+                    type="submit"
+                    disabled={loading}
+                >
+                    {loading ? 'Sending code...' : 'Send reset code'}
+                    {!loading && <span>→</span>}
+                </button>
+            </form>
+
+            <div className="orvian-signup-option">
+                <span>Remember your password?</span>
+                <button
+                    type="button"
+                    onClick={onLoginClick}
+                    className="orvian-text-link"
+                >
+                    Back to sign in
+                </button>
             </div>
-        </div>
+        </AuthSplitLayout>
     );
 }
 

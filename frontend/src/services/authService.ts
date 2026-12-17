@@ -6,7 +6,14 @@ import type {
     TokenResponse,
 } from '../types/auth';
 
+import {
+    setAccessToken,
+    clearAccessToken,
+} from './tokenManager';
+
+
 const API_URL = import.meta.env.VITE_API_URL;
+
 
 // Reusable response handler
 async function handleResponse<T>(response: Response): Promise<T> {
@@ -20,6 +27,7 @@ async function handleResponse<T>(response: Response): Promise<T> {
 
     return data as T;
 }
+
 
 // Signup API
 export async function registerUser(
@@ -40,6 +48,7 @@ export async function registerUser(
     return handleResponse<ApiMessageResponse>(response);
 }
 
+
 // OTP verification API
 export async function verifyOTP(
     otpData: OTPVerifyRequest
@@ -58,6 +67,7 @@ export async function verifyOTP(
 
     return handleResponse<ApiMessageResponse>(response);
 }
+
 
 // Resend OTP API
 export async function resendOTP(
@@ -78,7 +88,8 @@ export async function resendOTP(
     return handleResponse<ApiMessageResponse>(response);
 }
 
-// Login API
+
+// LOGIN API
 export async function loginUser(
     email: string,
     password: string
@@ -89,7 +100,6 @@ export async function loginUser(
 
     const formData = new URLSearchParams();
 
-    // Backend OAuth2PasswordRequestForm email ko username ke naam se leta hai
     formData.append('username', email);
     formData.append('password', password);
 
@@ -99,12 +109,79 @@ export async function loginUser(
             'Content-Type': 'application/x-www-form-urlencoded',
         },
         body: formData.toString(),
+        credentials: 'include',
     });
 
-    return handleResponse<TokenResponse>(response);
+    const tokens = await handleResponse<TokenResponse>(response);
+
+    setAccessToken(tokens.access_token);
+
+    return tokens;
 }
 
-// ADDED: Forgot Password API
+
+// REFRESH API
+// Multiple simultaneous requests ko combine karna
+let refreshPromise: Promise<string> | null = null;
+
+
+export function refreshAccessToken(): Promise<string> {
+    if (!API_URL) {
+        return Promise.reject(
+            new Error('API URL is missing in .env')
+        );
+    }
+
+    if (refreshPromise) {
+        return refreshPromise;
+    }
+
+    const request = (async (): Promise<string> => {
+        const response = await fetch(`${API_URL}/auth/refresh`, {
+            method: 'POST',
+            credentials: 'include',
+        });
+
+        const tokens = await handleResponse<TokenResponse>(response);
+
+        setAccessToken(tokens.access_token);
+
+        return tokens.access_token;
+    })();
+
+    refreshPromise = request;
+
+    return request.finally(() => {
+        if (refreshPromise === request) {
+            refreshPromise = null;
+        }
+    });
+}
+
+
+// LOGOUT API
+export async function logoutUser(): Promise<ApiMessageResponse> {
+    if (!API_URL) {
+        clearAccessToken();
+
+        throw new Error('API URL is missing in .env');
+    }
+
+    try {
+        const response = await fetch(`${API_URL}/auth/logout`, {
+            method: 'POST',
+            credentials: 'include',
+        });
+
+        return await handleResponse<ApiMessageResponse>(response);
+
+    } finally {
+        clearAccessToken();
+    }
+}
+
+
+// Forgot Password API
 export async function forgotPassword(
     email: string
 ): Promise<ApiMessageResponse> {
@@ -123,7 +200,8 @@ export async function forgotPassword(
     return handleResponse<ApiMessageResponse>(response);
 }
 
-// ADDED: Reset Password API
+
+// Reset Password API
 export async function resetPassword(
     email: string,
     otp_code: string,

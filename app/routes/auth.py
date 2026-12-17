@@ -1,30 +1,97 @@
-from typing import Annotated
+from typing import Annotated, Literal
 
-from fastapi import APIRouter, HTTPException, Depends
+from fastapi import (
+    APIRouter,
+    HTTPException,
+    Depends,
+    Response,
+    Request,
+    Cookie,
+)
+from fastapi.responses import JSONResponse
 from fastapi.security import OAuth2PasswordRequestForm
 from sqlalchemy.orm import Session
 
+from app.config.security import get_current_user
 from app.db.session import get_db
+from app.config.settings import settings
+from app.models.user import UserDB
+
 from app.schemas.auth import (
+    AuthenticatedUserResponse,
     UserRegister,
     OTPVerify,
     OTPResendRequest,
     TokenResponse,
-    RefreshTokenRequest,
-    LogoutRequest,
-    ForgotPasswordRequest,  # ADDED
-    ResetPasswordRequest,  # ADDED
+    ForgotPasswordRequest,
+    ResetPasswordRequest,
 )
 
 from app.services import auth_service
+from app.services.login_rate_limit import LoginRateLimitExceeded
+
 
 router = APIRouter(prefix="/auth", tags=["Authentication"])
 
 
-# ==========================================================
-# 1. REGISTER
-# ==========================================================
-@router.post("/register", status_code=201)
+# Cookie configuration
+COOKIE_NAME = "refresh_token"
+COOKIE_PATH = "/auth"
+
+COOKIE_SECURE = settings.ENVIRONMENT in ("staging", "production")
+COOKIE_SAMESITE: Literal["lax", "strict", "none"] = "lax"
+
+
+# Validate browser origin for cookie-authenticated requests
+def validate_origin(request: Request) -> None:
+    origin = request.headers.get("origin")
+
+    expected_origin = settings.FRONTEND_URL.rstrip("/")
+
+    if origin != expected_origin:
+        raise HTTPException(
+            status_code=403,
+            detail="Invalid request origin",
+        )
+
+
+# Set refresh token in HttpOnly cookie
+def set_refresh_cookie(response: Response, refresh_token: str) -> None:
+    response.set_cookie(
+        key=COOKIE_NAME,
+        value=refresh_token,
+        httponly=True,
+        secure=COOKIE_SECURE,
+        samesite=COOKIE_SAMESITE,
+        path=COOKIE_PATH,
+        max_age=settings.REFRESH_TOKEN_EXPIRE_DAYS * 24 * 60 * 60,
+    )
+
+
+# Clear refresh token cookie
+def clear_refresh_cookie(response: Response) -> None:
+    response.delete_cookie(
+        key=COOKIE_NAME,
+        path=COOKIE_PATH,
+        httponly=True,
+        secure=COOKIE_SECURE,
+        samesite=COOKIE_SAMESITE,
+    )
+
+
+@router.get("/me", response_model=AuthenticatedUserResponse)
+def get_authenticated_user(
+    current_user: Annotated[UserDB, Depends(get_current_user)],
+) -> UserDB:
+    return current_user
+
+
+# REGISTER
+@router.post(
+    "/register",
+    status_code=201,
+    responses={202: {"description": "Account created; OTP email queued for retry"}},
+)
 def register(
     user_data: UserRegister,
     db: Annotated[Session, Depends(get_db)],
@@ -32,156 +99,305 @@ def register(
     try:
         auth_service.register_user(db, user_data)
 
-    except ValueError as e:
-        raise HTTPException(status_code=400, detail=str(e))
+    except auth_service.OtpEmailDeliveryPending as exc:
+        return JSONResponse(
+            status_code=202,
+            content={
+                "message": str(exc),
+                "email_delivery_pending": True,
+            },
+        )
 
-    except Exception:
-        raise HTTPException(status_code=500, detail="Registration failed")
+    except ValueError as exc:
+        raise HTTPException(
+            status_code=400,
+            detail=str(exc),
+        ) from exc
 
-    return {"message": "User registered. Please check console/email for OTP."}
+    except RuntimeError as exc:
+        raise HTTPException(
+            status_code=503,
+            detail=(
+                "Account was created, but the OTP email could not be delivered. "
+                "Please request a resend."
+            ),
+        ) from exc
+
+    except Exception as exc:
+        raise HTTPException(
+            status_code=500,
+            detail="Registration failed",
+        ) from exc
+
+    return {
+        "message": "User registered. Please check your email for the OTP.",
+        "email_delivery_pending": False,
+    }
 
 
-# ==========================================================
-# 2. VERIFY OTP
-# ==========================================================
+# VERIFY OTP
 @router.post("/verify-otp")
 def verify_otp(
     data: OTPVerify,
     db: Annotated[Session, Depends(get_db)],
 ):
     try:
-        auth_service.verify_user(db, data.email, data.otp_code)
+        auth_service.verify_user(
+            db,
+            data.email,
+            data.otp_code,
+        )
 
-    except ValueError as e:
-        message = str(e)
+    except ValueError as exc:
+        message = str(exc)
 
         if message == "User not found":
-            raise HTTPException(status_code=404, detail=message)
+            raise HTTPException(
+                status_code=404,
+                detail=message,
+            ) from exc
 
-        raise HTTPException(status_code=400, detail=message)
+        raise HTTPException(
+            status_code=400,
+            detail=message,
+        ) from exc
+
+    except Exception as exc:
+        raise HTTPException(
+            status_code=500,
+            detail="Unable to verify account.",
+        ) from exc
 
     return {"message": "Account verified successfully! You can login now."}
 
 
-# ==========================================================
-# 3. RESEND OTP
-# ==========================================================
-@router.post("/resend-otp")
+# RESEND OTP
+@router.post(
+    "/resend-otp",
+    responses={202: {"description": "OTP email queued for retry"}},
+)
 def resend_otp(
     data: OTPResendRequest,
-    db: Session = Depends(get_db),
+    db: Annotated[Session, Depends(get_db)],
 ):
     try:
-        auth_service.resend_user_otp(db, data.email)
+        auth_service.resend_user_otp(
+            db,
+            data.email,
+        )
 
-    except ValueError as e:
-        message = str(e)
+    except auth_service.OtpEmailDeliveryPending as exc:
+        return JSONResponse(
+            status_code=202,
+            content={
+                "message": str(exc),
+                "email_delivery_pending": True,
+            },
+        )
+
+    except ValueError as exc:
+        message = str(exc)
 
         if message == "User not found":
-            raise HTTPException(status_code=404, detail=message)
+            raise HTTPException(
+                status_code=404,
+                detail=message,
+            ) from exc
 
-        raise HTTPException(status_code=400, detail=message)
+        raise HTTPException(
+            status_code=400,
+            detail=message,
+        ) from exc
 
-    except RuntimeError:
+    except RuntimeError as exc:
         raise HTTPException(
             status_code=503,
             detail="OTP email delivery failed. Please try again.",
-        )
+        ) from exc
 
-    return {"message": "A new OTP has been sent successfully."}
+    except Exception as exc:
+        raise HTTPException(
+            status_code=500,
+            detail="Unable to resend OTP.",
+        ) from exc
+
+    return {
+        "message": "A new OTP has been sent successfully.",
+        "email_delivery_pending": False,
+    }
 
 
-# ==========================================================
-# 4. LOGIN
-# ==========================================================
+# LOGIN
 @router.post("/login", response_model=TokenResponse)
 def login(
-    form_data: OAuth2PasswordRequestForm = Depends(),
-    db: Session = Depends(get_db),
+    request: Request,
+    response: Response,
+    form_data: Annotated[OAuth2PasswordRequestForm, Depends()],
+    db: Annotated[Session, Depends(get_db)],
 ):
+    # Validate frontend origin
+    validate_origin(request)
+
     try:
         tokens = auth_service.login_user(
             db=db,
             email=form_data.username,
             password=form_data.password,
+            client_ip=(
+                request.client.host
+                if request.client is not None
+                else None
+            ),
         )
 
-    except ValueError as e:
-        message = str(e)
+    except LoginRateLimitExceeded as exc:
+        raise HTTPException(
+            status_code=429,
+            detail="Too many login attempts. Please try again later.",
+            headers={"Retry-After": str(exc.retry_after)},
+        ) from exc
+
+    except ValueError as exc:
+        message = str(exc)
 
         if message == "Incorrect email or password":
-            raise HTTPException(status_code=401, detail=message)
+            raise HTTPException(
+                status_code=401,
+                detail=message,
+            ) from exc
 
         if message == "Please verify your account with OTP first":
-            raise HTTPException(status_code=403, detail=message)
+            raise HTTPException(
+                status_code=403,
+                detail=message,
+            ) from exc
 
-        raise HTTPException(status_code=400, detail=message)
+        raise HTTPException(
+            status_code=400,
+            detail=message,
+        ) from exc
 
-    return TokenResponse(**tokens)
+    except Exception as exc:
+        raise HTTPException(
+            status_code=500,
+            detail="Unable to process login request.",
+        ) from exc
+
+    # Store refresh token in HttpOnly cookie
+    set_refresh_cookie(
+        response,
+        tokens["refresh_token"],
+    )
+
+    # Return only access token in JSON
+    return TokenResponse(
+        access_token=tokens["access_token"],
+        token_type="bearer",
+    )
 
 
-# ==========================================================
-# 5. REFRESH TOKEN
-# ==========================================================
+# REFRESH
 @router.post("/refresh", response_model=TokenResponse)
 def refresh_token(
-    data: RefreshTokenRequest,
-    db: Session = Depends(get_db),
+    request: Request,
+    response: Response,
+    db: Annotated[Session, Depends(get_db)],
+    refresh_token: Annotated[
+        str | None,
+        Cookie(alias=COOKIE_NAME),
+    ] = None,
 ):
+    validate_origin(request)
+
+    if not refresh_token:
+        clear_refresh_cookie(response)
+
+        raise HTTPException(
+            status_code=401,
+            detail="Refresh token is missing",
+        )
+
     try:
         tokens = auth_service.refresh_user_tokens(
             db=db,
-            refresh_token=data.refresh_token,
+            refresh_token=refresh_token,
         )
 
-    except ValueError as e:
-        raise HTTPException(status_code=401, detail=str(e))
+    except ValueError as exc:
+        clear_refresh_cookie(response)
 
-    return TokenResponse(**tokens)
+        raise HTTPException(
+            status_code=401,
+            detail="Invalid or expired refresh token.",
+        ) from exc
+
+    except Exception as exc:
+        raise HTTPException(
+            status_code=500,
+            detail="Unable to refresh session.",
+        ) from exc
+
+    # Update rotated refresh token cookie
+    set_refresh_cookie(
+        response,
+        tokens["refresh_token"],
+    )
+
+    return TokenResponse(
+        access_token=tokens["access_token"],
+        token_type="bearer",
+    )
 
 
-# ==========================================================
-# 6. LOGOUT
-# ==========================================================
+# LOGOUT
 @router.post("/logout")
 def logout(
-    data: LogoutRequest,
-    db: Session = Depends(get_db),
+    request: Request,
+    response: Response,
+    db: Annotated[Session, Depends(get_db)],
+    refresh_token: Annotated[
+        str | None,
+        Cookie(alias=COOKIE_NAME),
+    ] = None,
 ):
-    try:
-        auth_service.logout_user(
-            db=db,
-            refresh_token=data.refresh_token,
-        )
+    validate_origin(request)
 
-    except ValueError as e:
-        raise HTTPException(status_code=401, detail=str(e))
+    try:
+        if refresh_token:
+            auth_service.logout_user(
+                db=db,
+                refresh_token=refresh_token,
+            )
+
+    except ValueError:
+        pass
+
+    finally:
+        # Always clear the browser cookie
+        clear_refresh_cookie(response)
 
     return {"message": "Successfully logged out."}
 
 
-# ==========================================================
-# 7. FORGOT PASSWORD
-# ==========================================================
-@router.post("/forgot-password")  # ADDED
+# FORGOT PASSWORD
+@router.post("/forgot-password")
 def forgot_password(
     data: ForgotPasswordRequest,
-    db: Session = Depends(get_db),
+    db: Annotated[Session, Depends(get_db)],
 ):
     try:
-        request_password_reset = getattr(auth_service, "request_password_reset")
-        request_password_reset(
+        auth_service.request_password_reset(
             db=db,
             email=data.email,
         )
 
-    except Exception:
+    except Exception as exc:
         raise HTTPException(
             status_code=500,
             detail="Unable to process password reset request.",
-        )
+        ) from exc
 
-    # Same response whether email exists or not.
+    # Generic response prevents account enumeration
     return {
         "message": (
             "If an account exists for this email, a password reset code will be sent."
@@ -189,34 +405,30 @@ def forgot_password(
     }
 
 
-# ==========================================================
-# 8. RESET PASSWORD
-# ==========================================================
-@router.post("/reset-password")  # ADDED
+# RESET PASSWORD
+@router.post("/reset-password")
 def reset_password(
     data: ResetPasswordRequest,
-    db: Session = Depends(get_db),
+    db: Annotated[Session, Depends(get_db)],
 ):
     try:
-        reset_password = getattr(auth_service, "reset_user_password")
-        reset_password(
+        auth_service.reset_user_password(
             db=db,
             email=data.email,
             otp_code=data.otp_code,
             new_password=data.new_password,
         )
 
-    except ValueError:
-        # Same error for unknown email or invalid OTP.
+    except ValueError as exc:
         raise HTTPException(
             status_code=400,
             detail="Invalid email or OTP.",
-        )
+        ) from exc
 
-    except Exception:
+    except Exception as exc:
         raise HTTPException(
             status_code=500,
             detail="Unable to reset password.",
-        )
+        ) from exc
 
     return {"message": "Password reset successfully. Please log in again."}

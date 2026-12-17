@@ -1,6 +1,7 @@
 
 import { useState } from 'react';
 import { resetPassword } from '../services/authService';
+import AuthSplitLayout from '../components/AuthSplitLayout';
 
 interface ResetPasswordProps {
     email: string;
@@ -59,80 +60,76 @@ function ResetPassword({
     }
 
     return (
-        <div className="auth-container">
-            <div className="auth-card">
-                <h1>Reset Password</h1>
-
-                <p>
-                    Enter the OTP sent to your email and create
-                    a new password.
-                </p>
-
-                <form onSubmit={handleResetPassword}>
-                    <label>Email Address</label>
-
+        <AuthSplitLayout
+            brandEyebrow="SECURE ACCOUNT RECOVERY"
+            brandTitle="Choose a new"
+            brandHighlight=" password."
+            brandDescription="Use the one-time code from your email to set a fresh password for your ORVIAN BANK account."
+            formEyebrow="RESET PASSWORD"
+            formTitle="Create a new password"
+            formDescription={`Enter the code sent to ${email} and choose a new password.`}
+        >
+            <form onSubmit={handleResetPassword}>
+                <div className="orvian-field">
+                    <label htmlFor="reset-otp">6-digit verification code</label>
                     <input
-                        type="email"
-                        value={email}
-                        disabled
-                    />
-
-                    <label>OTP Code</label>
-
-                    <input
+                        id="reset-otp"
                         type="text"
-                        placeholder="Enter 6-digit OTP"
+                        placeholder="Enter your code"
                         value={otpCode}
                         onChange={(event) =>
                             setOtpCode(
-                                event.target.value
-                                    .replace(/\D/g, '')
-                                    .slice(0, 6)
+                                event.target.value.replace(/\D/g, '').slice(0, 6)
                             )
                         }
                         required
                         minLength={6}
                         maxLength={6}
+                        inputMode="numeric"
+                        autoComplete="one-time-code"
                     />
+                </div>
 
-                    <label>New Password</label>
-
+                <div className="orvian-field">
+                    <label htmlFor="reset-password">New password</label>
                     <input
+                        id="reset-password"
                         type="password"
-                        placeholder="Enter new password"
+                        placeholder="Create a new password"
                         value={newPassword}
-                        onChange={(event) =>
-                            setNewPassword(event.target.value)
-                        }
+                        onChange={(event) => setNewPassword(event.target.value)}
+                        autoComplete="new-password"
                         required
                         minLength={8}
                     />
+                </div>
 
-                    <label>Confirm New Password</label>
-
+                <div className="orvian-field">
+                    <label htmlFor="confirm-password">Confirm new password</label>
                     <input
+                        id="confirm-password"
                         type="password"
-                        placeholder="Confirm new password"
+                        placeholder="Re-enter your new password"
                         value={confirmPassword}
-                        onChange={(event) =>
-                            setConfirmPassword(event.target.value)
-                        }
+                        onChange={(event) => setConfirmPassword(event.target.value)}
+                        autoComplete="new-password"
                         required
                         minLength={8}
                     />
+                </div>
 
-                    {error && (
-                        <p className="auth-error">{error}</p>
-                    )}
+                {error && <p className="orvian-error" role="alert">{error}</p>}
 
-                    <button type="submit" disabled={loading}>
-                        {loading
-                            ? 'Resetting Password...'
-                            : 'Reset Password'}
-                    </button>
-                </form>
-            </div>
-        </div>
+                <button
+                    className="orvian-submit-button"
+                    type="submit"
+                    disabled={loading || otpCode.length !== 6}
+                >
+                    {loading ? 'Resetting password...' : 'Reset password'}
+                    {!loading && <span>→</span>}
+                </button>
+            </form>
+        </AuthSplitLayout>
     );
 }
 

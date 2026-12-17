@@ -1,12 +1,19 @@
 import datetime
+import logging
 import jwt
+import uuid
 
+from typing import Any, cast
+
+from sqlalchemy.exc import IntegrityError
 from sqlalchemy.orm import Session
-from app.models.otp import OTPDB
 
+from app.models.otp import OTPDB
 from app.models.user import UserDB
 from app.models.refresh_token import RefreshTokenDB
 from app.models.tenant import TenantDB
+from app.models.branch import BranchDB
+
 from app.schemas.auth import UserRegister
 
 from app.config.security import (
@@ -18,7 +25,24 @@ from app.config.security import (
 )
 
 from app.services import otp_service
+from app.services.email_service import (
+    queue_otp_email_retry,
+    send_otp_email,
+)
+from app.services.login_rate_limit import (
+    LoginRateLimitExceeded,
+    check_login_rate_limit,
+    clear_email_login_failures,
+    record_login_failure,
+)
 from app.config.settings import settings
+
+
+logger = logging.getLogger(__name__)
+
+
+class OtpEmailDeliveryPending(Exception):
+    """Raised when an OTP email is durably queued for retry."""
 
 
 # ==========================================================
@@ -27,7 +51,10 @@ from app.config.settings import settings
 def get_user_by_email(db: Session, email: str) -> UserDB | None:
     """Find a user in the database by email."""
 
-    return db.query(UserDB).filter(UserDB.email == email).first()
+    return cast(
+        UserDB | None,
+        db.query(UserDB).filter(UserDB.email == email).first(),
+    )
 
 
 # ==========================================================
@@ -35,46 +62,114 @@ def get_user_by_email(db: Session, email: str) -> UserDB | None:
 # ==========================================================
 def register_user(db: Session, user_data: UserRegister) -> UserDB:
     """
-    Creates a new user, hashes the password, and generates and sends an OTP.
+    Creates a new user, validates the selected branch,
+    hashes the password, and generates and sends an OTP.
     """
 
-    # 1. Check whether the email is already registered
     existing_user = get_user_by_email(db, user_data.email)
 
     if existing_user is not None:
         raise ValueError("Email already registered")
 
-    # 2. Get the default tenant from backend settings
-    default_tenant = (
-        db.query(TenantDB).filter(TenantDB.id == settings.DEFAULT_TENANT_ID).first()
+    default_tenant = cast(
+        TenantDB | None,
+        db.query(TenantDB)
+        .filter(TenantDB.id == settings.DEFAULT_TENANT_ID)
+        .first(),
     )
 
     if default_tenant is None:
         raise ValueError("Default tenant does not exist")
 
-    # 3. Create a new user object
+    requested_branch_id = user_data.branch_id
+
+    if requested_branch_id is None:
+        selected_branch = cast(
+            BranchDB | None,
+            db.query(BranchDB)
+            .filter(
+                BranchDB.tenant_id == default_tenant.id,
+                BranchDB.code == "MB-01",
+            )
+            .first(),
+        )
+
+    else:
+        selected_branch = cast(
+            BranchDB | None,
+            db.query(BranchDB)
+            .filter(
+                BranchDB.id == requested_branch_id,
+                BranchDB.tenant_id == default_tenant.id,
+            )
+            .first(),
+        )
+
+    if selected_branch is None:
+        raise ValueError(
+            "Selected branch does not exist or does not belong to this bank"
+        )
+
     new_user = UserDB(
         name=user_data.name,
         email=user_data.email,
         hashed_password=get_password_hash(user_data.password),
         role="user",
         tenant_id=default_tenant.id,
+        branch_id=selected_branch.id,
         is_verified=False,
     )
 
+    otp_code = ""
     try:
         db.add(new_user)
         db.flush()
 
-        otp_service.create_and_save_otp(db, new_user)
+        otp_code = otp_service.create_and_save_otp(
+            db,
+            new_user,
+            purpose="signup",
+        )
 
         db.commit()
-        db.refresh(new_user)
+
+    except IntegrityError as exc:
+        db.rollback()
+
+        existing_user = get_user_by_email(db, user_data.email)
+
+        if existing_user is not None:
+            raise ValueError("Email already registered") from exc
+
+        logger.exception("Database integrity error during registration")
+
+        raise RuntimeError(
+            "Registration could not be completed. Please try again."
+        ) from exc
 
     except Exception:
         db.rollback()
         raise
 
+    if not send_otp_email(
+        user_data.email,
+        otp_code,
+        purpose="signup",
+    ):
+        logger.error("Signup OTP email delivery failed after database commit")
+        queue_otp_email_retry(
+            db,
+            cast(int, new_user.id),
+            user_data.email,
+            "signup",
+        )
+        db.commit()
+        raise OtpEmailDeliveryPending(
+            "Account created. OTP email delivery is queued for retry; "
+            "wait for the email before entering a code."
+        )
+
+    db.refresh(new_user)
     return new_user
 
 
@@ -83,24 +178,37 @@ def register_user(db: Session, user_data: UserRegister) -> UserDB:
 # ==========================================================
 def verify_user(db: Session, email: str, otp_code: str) -> None:
     """
-    Verifies the user's OTP.
+    Verifies the user's signup OTP.
+
+    Failed OTP attempts are committed so that the
+    maximum-attempt security limit cannot be bypassed.
     """
 
-    user = get_user_by_email(db, email)
-
-    if user is None:
-        raise ValueError("User not found")
-
-    if getattr(user, "is_verified", False) is True:
-        raise ValueError("User already verified")
-
-    success, error_message = otp_service.verify_user_otp(db, user, otp_code)
-
-    if not success:
-        raise ValueError(error_message)
-
     try:
+        user = get_user_by_email(db, email)
+
+        if user is None:
+            raise ValueError("User not found")
+
+        if cast(bool, user.is_verified):
+            raise ValueError("User already verified")
+
+        success, error_message = otp_service.verify_user_otp(
+            db,
+            user,
+            otp_code,
+            purpose="signup",
+        )
+
+        if not success:
+            db.commit()
+            raise ValueError(error_message)
+
         db.commit()
+
+    except ValueError:
+        db.rollback()
+        raise
 
     except Exception:
         db.rollback()
@@ -110,16 +218,23 @@ def verify_user(db: Session, email: str, otp_code: str) -> None:
 # ==========================================================
 # 4. CREATE AND SAVE TOKEN PAIR
 # ==========================================================
-def create_user_token_pair(db: Session, user: UserDB) -> dict:
+def create_user_token_pair(
+    db: Session,
+    user: UserDB,
+    session_id: str | None = None,
+) -> dict[str, str]:
     """
     Generates access and refresh tokens.
     Stores only the refresh token hash in the database.
     """
 
-    token_data = {
+    session_id = session_id or str(uuid.uuid4())
+    token_data: dict[str, Any] = {
         "sub": user.email,
         "role": user.role,
         "tenant_id": user.tenant_id,
+        "branch_id": user.branch_id,
+        "sid": session_id,
     }
 
     access_token = create_access_token(data=token_data)
@@ -130,7 +245,13 @@ def create_user_token_pair(db: Session, user: UserDB) -> dict:
     refresh_token_record = RefreshTokenDB(
         user_id=user.id,
         token_hash=hash_refresh_token(refresh_token),
-        expires_at=now + datetime.timedelta(days=settings.REFRESH_TOKEN_EXPIRE_DAYS),
+        session_id=session_id,
+        expires_at=(
+            now
+            + datetime.timedelta(
+                days=settings.REFRESH_TOKEN_EXPIRE_DAYS
+            )
+        ),
         is_revoked=False,
     )
 
@@ -146,26 +267,48 @@ def create_user_token_pair(db: Session, user: UserDB) -> dict:
 # ==========================================================
 # 5. LOGIN AND ISSUE TOKEN PAIR
 # ==========================================================
-def login_user(db: Session, email: str, password: str) -> dict:
+def login_user(
+    db: Session,
+    email: str,
+    password: str,
+    client_ip: str | None = None,
+) -> dict[str, str]:
     """
     Checks credentials and returns access and refresh tokens.
     """
 
+    retry_after = check_login_rate_limit(db, email, client_ip)
+    if retry_after is not None:
+        db.rollback()
+        raise LoginRateLimitExceeded(retry_after)
+
     user = get_user_by_email(db, email)
 
-    if user is None:
+    hashed_password = (
+        cast(str | None, getattr(user, "hashed_password", None))
+        if user is not None
+        else None
+    )
+
+    if user is None or not hashed_password or not verify_password(
+        password, hashed_password
+    ):
+        try:
+            record_login_failure(db, email, client_ip)
+            db.commit()
+        except Exception:
+            db.rollback()
+            logger.exception("Failed to record unsuccessful login attempt")
+            raise RuntimeError("Unable to process login request") from None
         raise ValueError("Incorrect email or password")
 
-    hashed_password = getattr(user, "hashed_password", None)
-
-    if not hashed_password or not verify_password(password, hashed_password):
-        raise ValueError("Incorrect email or password")
-
-    if getattr(user, "is_verified", False) is not True:
+    if not cast(bool, user.is_verified):
+        db.rollback()
         raise ValueError("Please verify your account with OTP first")
 
     try:
         tokens = create_user_token_pair(db, user)
+        clear_email_login_failures(db, email)
         db.commit()
 
     except Exception:
@@ -178,13 +321,15 @@ def login_user(db: Session, email: str, password: str) -> dict:
 # ==========================================================
 # 6. REFRESH ACCESS TOKEN (TOKEN ROTATION)
 # ==========================================================
-def refresh_user_tokens(db: Session, refresh_token: str) -> dict:
+def refresh_user_tokens(
+    db: Session,
+    refresh_token: str,
+) -> dict[str, str]:
     """
     Validates the refresh token, revokes the old one,
     and issues a new access and refresh token pair.
     """
 
-    # 1. Decode and validate JWT
     try:
         payload = jwt.decode(
             refresh_token,
@@ -195,70 +340,82 @@ def refresh_user_tokens(db: Session, refresh_token: str) -> dict:
         if payload.get("token_type") != "refresh":
             raise ValueError("Invalid refresh token")
 
-        email = payload.get("sub")
-
-        if not isinstance(email, str):
+        session_id = payload.get("sid")
+        if not isinstance(session_id, str) or not session_id:
             raise ValueError("Invalid refresh token")
 
-    except jwt.PyJWTError:
-        raise ValueError("Invalid or expired refresh token")
+        email = payload.get("sub")
 
-    # 2. Find the stored refresh token
-    old_token_hash = hash_refresh_token(refresh_token)
+        if not isinstance(email, str) or not email.strip():
+            raise ValueError("Invalid refresh token")
 
-    # CHANGED: Lock the database row while rotating the token.
-    old_token_record = (
-        db.query(RefreshTokenDB)
-        .filter(RefreshTokenDB.token_hash == old_token_hash)
-        .with_for_update()
-        .first()
-    )
-
-    if old_token_record is None:
-        raise ValueError("Refresh token is invalid or revoked")
-
-    if getattr(old_token_record, "is_revoked", False) is True:
-        raise ValueError("Refresh token is invalid or revoked")
-
-    # 3. Check database expiry
-    expires_at = getattr(old_token_record, "expires_at", None)
-
-    if not isinstance(expires_at, datetime.datetime):
-        raise ValueError("Refresh token has expired")
-
-    # CHANGED: Normalize database datetime to UTC.
-    if expires_at.tzinfo is None:
-        expires_at = expires_at.replace(tzinfo=datetime.UTC)
-
-    if expires_at <= datetime.datetime.now(datetime.UTC):
-        raise ValueError("Refresh token has expired")
-
-    # 4. Find the user
-    user = get_user_by_email(db, email)
-
-    if user is None:
-        raise ValueError("Invalid refresh token")
-
-    record_user_id = getattr(old_token_record, "user_id", None)
-    user_id = getattr(user, "id", None)
-
-    if record_user_id != user_id:
-        raise ValueError("Invalid refresh token")
+    except jwt.PyJWTError as exc:
+        raise ValueError("Invalid or expired refresh token") from exc
 
     try:
-        # 5. Revoke old refresh token
+        old_token_hash = hash_refresh_token(refresh_token)
+
+        old_token_record = cast(
+            RefreshTokenDB | None,
+            db.query(RefreshTokenDB)
+            .filter(RefreshTokenDB.token_hash == old_token_hash)
+            .with_for_update()
+            .first(),
+        )
+
+        if old_token_record is None:
+            raise ValueError("Refresh token is invalid or revoked")
+
+        if cast(bool, old_token_record.is_revoked):
+            raise ValueError("Refresh token is invalid or revoked")
+
+        if getattr(old_token_record, "session_id") != session_id:
+            raise ValueError("Invalid refresh token")
+
+        expires_at = cast(
+            datetime.datetime | None,
+            old_token_record.expires_at,
+        )
+
+        if expires_at is None:
+            raise ValueError("Refresh token has expired")
+
+        if expires_at.tzinfo is None:
+            expires_at = expires_at.replace(tzinfo=datetime.timezone.utc)
+
+        if expires_at <= datetime.datetime.now(datetime.timezone.utc):
+            raise ValueError("Refresh token has expired")
+
+        user = get_user_by_email(db, email)
+
+        if user is None:
+            raise ValueError("Invalid refresh token")
+
+        if cast(int, getattr(old_token_record, "user_id")) != cast(
+            int,
+            getattr(user, "id"),
+        ):
+            raise ValueError("Invalid refresh token")
+
+        if not cast(bool, user.is_verified):
+            raise ValueError("User account is not verified")
+
         setattr(old_token_record, "is_revoked", True)
 
-        # 6. Issue new token pair
-        tokens = create_user_token_pair(db, user)
+        tokens = create_user_token_pair(db, user, session_id=session_id)
 
         db.commit()
 
-    except Exception:
+        return tokens
+
+    except ValueError:
         db.rollback()
         raise
 
-    return tokens
+    except Exception:
+        db.rollback()
+        logger.exception("Refresh token rotation failed")
+        raise RuntimeError("Unable to refresh session") from None
 
 
 # ==========================================================
@@ -269,26 +426,42 @@ def logout_user(db: Session, refresh_token: str) -> None:
     Revokes the supplied refresh token.
     """
 
-    token_hash = hash_refresh_token(refresh_token)
-
-    token_record = (
-        db.query(RefreshTokenDB)
-        .filter(RefreshTokenDB.token_hash == token_hash)
-        .with_for_update()
-        .first()
-    )
-
-    # CHANGED: Explicitly check the ORM instance value.
-    if token_record is None or getattr(token_record, "is_revoked", False) is True:
-        raise ValueError("Refresh token is invalid or already revoked")
-
     try:
-        setattr(token_record, "is_revoked", True)
+        token_hash = hash_refresh_token(refresh_token)
+
+        token_record = cast(
+            RefreshTokenDB | None,
+            db.query(RefreshTokenDB)
+            .filter(RefreshTokenDB.token_hash == token_hash)
+            .with_for_update()
+            .first(),
+        )
+
+        if token_record is None or cast(bool, token_record.is_revoked):
+            raise ValueError("Refresh token is invalid or already revoked")
+
+        session_id = getattr(token_record, "session_id")
+        if not isinstance(session_id, str) or not session_id:
+            raise ValueError("Refresh token is invalid or already revoked")
+
+        db.query(RefreshTokenDB).filter(
+            RefreshTokenDB.session_id == session_id,
+            RefreshTokenDB.is_revoked.is_(False),
+        ).update(
+            {"is_revoked": True},
+            synchronize_session=False,
+        )
+
         db.commit()
+
+    except ValueError:
+        db.rollback()
+        raise
 
     except Exception:
         db.rollback()
-        raise
+        logger.exception("Logout failed")
+        raise RuntimeError("Unable to complete logout") from None
 
 
 # ==========================================================
@@ -297,7 +470,7 @@ def logout_user(db: Session, refresh_token: str) -> None:
 def resend_user_otp(db: Session, email: str) -> None:
     """
     Finds an unverified user and requests a new OTP.
-    Commits the new OTP or rolls back if delivery fails.
+    Commits the new OTP before attempting email delivery.
     """
 
     user = get_user_by_email(db, email)
@@ -306,12 +479,29 @@ def resend_user_otp(db: Session, email: str) -> None:
         raise ValueError("User not found")
 
     try:
-        otp_service.resend_otp(db, user)
+        otp_code = otp_service.resend_otp(db, user)
         db.commit()
 
     except Exception:
         db.rollback()
         raise
+
+    if not send_otp_email(
+        email,
+        otp_code,
+        purpose="signup",
+    ):
+        logger.error("Resent signup OTP email delivery failed after database commit")
+        queue_otp_email_retry(
+            db,
+            cast(int, user.id),
+            email,
+            "signup",
+        )
+        db.commit()
+        raise OtpEmailDeliveryPending(
+            "OTP email delivery is queued for retry; wait for the email."
+        )
 
 
 # ==========================================================
@@ -323,18 +513,25 @@ def request_password_reset(db: Session, email: str) -> None:
     Uses generic handling to avoid revealing whether an email exists.
     """
 
-    user = get_user_by_email(db, email)
-
-    # Do not reveal whether the email exists or account is verified.
-    if user is None or getattr(user, "is_verified", False) is not True:
-        return
-
+    otp_code: str | None = None
     try:
-        now = datetime.datetime.now(datetime.UTC)
+        user = cast(
+            UserDB | None,
+            db.query(UserDB)
+            .filter(UserDB.email == email)
+            .with_for_update()
+            .first(),
+        )
+
+        if user is None or not cast(bool, user.is_verified):
+            db.rollback()
+            return
+
+        now = datetime.datetime.now(datetime.timezone.utc)
         one_hour_ago = now - datetime.timedelta(hours=1)
 
-        # Count only password-reset OTP requests from the last hour.
-        recent_otps = (
+        recent_otps = cast(
+            list[OTPDB],
             db.query(OTPDB)
             .filter(
                 OTPDB.user_id == user.id,
@@ -342,20 +539,24 @@ def request_password_reset(db: Session, email: str) -> None:
                 OTPDB.created_at >= one_hour_ago,
             )
             .order_by(OTPDB.created_at.desc())
-            .all()
+            .all(),
         )
 
         if len(recent_otps) >= otp_service.MAX_OTP_REQUESTS_PER_HOUR:
             db.rollback()
             return
 
-        # Enforce resend cooldown.
         if recent_otps:
-            latest_otp_time = recent_otps[0].created_at
+            latest_otp_time = cast(
+                datetime.datetime | None,
+                recent_otps[0].created_at,
+            )
 
             if latest_otp_time is not None:
                 if latest_otp_time.tzinfo is None:
-                    latest_otp_time = latest_otp_time.replace(tzinfo=datetime.UTC)
+                    latest_otp_time = latest_otp_time.replace(
+                        tzinfo=datetime.timezone.utc
+                    )
 
                 elapsed = (now - latest_otp_time).total_seconds()
 
@@ -363,21 +564,55 @@ def request_password_reset(db: Session, email: str) -> None:
                     db.rollback()
                     return
 
-        # Generate OTP specifically for password reset.
-        otp_service.create_and_save_otp(
+        otp_code = otp_service.create_and_save_otp(
             db,
             user,
             purpose="password_reset",
         )
 
         db.commit()
-
-    except Exception:
+    except Exception as exc:
         db.rollback()
+        logger.error(
+            "Password reset OTP request failed (error type=%s)",
+            type(exc).__name__,
+        )
+        raise RuntimeError("Unable to process password reset request") from None
 
-        # ADDED: Log this error securely in production.
-        # Do not log OTP codes, passwords, or other secrets.
+    if otp_code is None:
+        raise RuntimeError("Password reset OTP was not created")
+
+    try:
+        delivery_succeeded = send_otp_email(
+            email,
+            otp_code,
+            purpose="password_reset",
+        )
+    except Exception as exc:
+        logger.error(
+            "Password reset OTP email delivery failed (error type=%s)",
+            type(exc).__name__,
+        )
+        queue_otp_email_retry(
+            db,
+            cast(int, user.id),
+            email,
+            "password_reset",
+        )
+        db.commit()
         return
+
+    if not delivery_succeeded:
+        logger.error(
+            "Password reset OTP email delivery failed after database commit"
+        )
+        queue_otp_email_retry(
+            db,
+            cast(int, user.id),
+            email,
+            "password_reset",
+        )
+        db.commit()
 
 
 # ==========================================================
@@ -394,14 +629,19 @@ def reset_user_password(
     Revokes all active refresh tokens after successful reset.
     """
 
-    user = get_user_by_email(db, email)
-
-    if user is None or getattr(user, "is_verified", False) is not True:
-        raise ValueError("Invalid email or OTP")
-
     try:
-        # Verify only password-reset OTPs.
-        success, error_message = otp_service.verify_user_otp(
+        user = cast(
+            UserDB | None,
+            db.query(UserDB)
+            .filter(UserDB.email == email)
+            .with_for_update()
+            .first(),
+        )
+
+        if user is None or not cast(bool, user.is_verified):
+            raise ValueError("Invalid email or OTP")
+
+        success, _ = otp_service.verify_user_otp(
             db,
             user,
             otp_code,
@@ -409,12 +649,15 @@ def reset_user_password(
         )
 
         if not success:
+            db.commit()
             raise ValueError("Invalid email or OTP")
 
-        # Hash the new password before saving.
-        setattr(user, "hashed_password", get_password_hash(new_password))
+        setattr(
+            user,
+            "hashed_password",
+            get_password_hash(new_password),
+        )
 
-        # Revoke all active refresh tokens for this user.
         db.query(RefreshTokenDB).filter(
             RefreshTokenDB.user_id == user.id,
             RefreshTokenDB.is_revoked.is_(False),
@@ -425,6 +668,11 @@ def reset_user_password(
 
         db.commit()
 
-    except Exception:
+    except ValueError:
         db.rollback()
         raise
+
+    except Exception:
+        db.rollback()
+        logger.exception("Password reset failed")
+        raise RuntimeError("Unable to reset password") from None

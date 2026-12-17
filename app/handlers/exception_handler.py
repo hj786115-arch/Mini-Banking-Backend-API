@@ -1,7 +1,12 @@
+import logging
+
 from fastapi import Request, status
 from fastapi.responses import JSONResponse
 from fastapi.exceptions import RequestValidationError
 from starlette.exceptions import HTTPException as StarletteHTTPException
+
+
+logger = logging.getLogger(__name__)
 
 
 def register_exception_handlers(app):
@@ -18,6 +23,7 @@ def register_exception_handlers(app):
                 "detail": exc.detail,
                 "path": str(request.url.path),
             },
+            headers=exc.headers,
         )
 
     # 2. Pydantic Validation Errors (422) -> Clean JSON
@@ -49,6 +55,12 @@ def register_exception_handlers(app):
     # 3. Unexpected / Internal Server Errors (500) -> Clean JSON
     @app.exception_handler(Exception)
     async def generic_exception_handler(request: Request, exc: Exception):
+        logger.error(
+            "Unhandled application error type=%s method=%s path=%s",
+            type(exc).__name__,
+            request.method,
+            request.url.path,
+        )
         return JSONResponse(
             status_code=status.HTTP_500_INTERNAL_SERVER_ERROR,
             content={

@@ -1,19 +1,30 @@
 
 import { useState, useEffect } from 'react';
 import { verifyOTP, resendOTP } from '../services/authService';
+import AuthSplitLayout from '../components/AuthSplitLayout';
 
 interface VerifyOTPProps {
     email: string;
+    initialNotice: string;
+    emailDeliveryPending: boolean;
     onVerified: () => void;
 }
 
-function VerifyOTP({ email, onVerified }: VerifyOTPProps) {
+function VerifyOTP({
+    email,
+    initialNotice,
+    emailDeliveryPending: initialEmailDeliveryPending,
+    onVerified,
+}: VerifyOTPProps) {
     const [otpCode, setOtpCode] = useState('');
     const [loading, setLoading] = useState(false);
     const [resending, setResending] = useState(false);
     const [countdown, setCountdown] = useState(60);
     const [error, setError] = useState('');
-    const [success, setSuccess] = useState('');
+    const [success, setSuccess] = useState(initialNotice);
+    const [emailDeliveryPending, setEmailDeliveryPending] = useState(
+        initialEmailDeliveryPending
+    );
 
     // 60-second countdown
     useEffect(() => {
@@ -62,6 +73,9 @@ function VerifyOTP({ email, onVerified }: VerifyOTPProps) {
             const response = await resendOTP(email);
 
             setSuccess(response.message);
+            setEmailDeliveryPending(
+                response.email_delivery_pending ?? false
+            );
             setOtpCode('');
             setCountdown(60);
         } catch (err) {
@@ -76,68 +90,69 @@ function VerifyOTP({ email, onVerified }: VerifyOTPProps) {
     }
 
     return (
-        <div className="auth-container">
-            <div className="auth-card">
-                <h1>Verify Your Email</h1>
-
-                <p>
-                    Enter the 6-digit OTP sent to:
-                    <strong> {email}</strong>
-                </p>
-
-                <form onSubmit={handleVerify}>
-                    <label>OTP Code</label>
-
+        <AuthSplitLayout
+            brandEyebrow="ONE MORE STEP"
+            brandTitle="Your security."
+            brandHighlight=" Always."
+            brandDescription="Verify your email address to activate your ORVIAN BANK account and keep your banking protected."
+            formEyebrow="EMAIL VERIFICATION"
+            formTitle="Verify your email"
+            formDescription={
+                emailDeliveryPending
+                    ? 'Your account is created. Wait for the queued verification email before entering a code.'
+                    : `Enter the 6-digit code sent to ${email}.`
+            }
+        >
+            <form onSubmit={handleVerify}>
+                <div className="orvian-field">
+                    <label htmlFor="otp-code">6-digit verification code</label>
                     <input
+                        id="otp-code"
                         type="text"
-                        placeholder="Enter 6-digit OTP"
+                        placeholder="Enter your code"
                         value={otpCode}
                         onChange={(event) =>
                             setOtpCode(
-                                event.target.value
-                                    .replace(/\D/g, '')
-                                    .slice(0, 6)
+                                event.target.value.replace(/\D/g, '').slice(0, 6)
                             )
                         }
                         required
                         minLength={6}
                         maxLength={6}
                         inputMode="numeric"
+                        autoComplete="one-time-code"
                     />
-
-                    {error && (
-                        <p className="auth-error">{error}</p>
-                    )}
-
-                    {success && (
-                        <p className="auth-success">{success}</p>
-                    )}
-
-                    <button
-                        type="submit"
-                        disabled={loading || otpCode.length !== 6}
-                    >
-                        {loading ? 'Verifying...' : 'Verify OTP'}
-                    </button>
-                </form>
-
-                <div className="resend-section">
-                    <p>Didn't receive the OTP?</p>
-
-                    <button
-                        type="button"
-                        onClick={handleResendOTP}
-                        disabled={resending || countdown > 0}
-                    >
-                        {resending
-                            ? 'Sending OTP...'
-                            : countdown > 0
-                                ? `Resend OTP in ${countdown}s`
-                                : 'Resend OTP'}
-                    </button>
                 </div>
+
+                {error && <p className="orvian-error" role="alert">{error}</p>}
+                {success && <p className="auth-success" role="status">{success}</p>}
+
+                <button
+                    className="orvian-submit-button"
+                    type="submit"
+                    disabled={loading || otpCode.length !== 6}
+                >
+                    {loading ? 'Verifying...' : 'Verify email'}
+                    {!loading && <span>→</span>}
+                </button>
+            </form>
+
+            <div className="orvian-signup-option">
+                <span>Didn't receive the code?</span>
+                <button
+                    className="orvian-text-link"
+                    type="button"
+                    onClick={handleResendOTP}
+                    disabled={resending || countdown > 0}
+                >
+                    {resending
+                        ? 'Sending...'
+                        : countdown > 0
+                            ? `Resend in ${countdown}s`
+                            : 'Resend code'}
+                </button>
             </div>
-        </div>
+        </AuthSplitLayout>
     );
 }
 

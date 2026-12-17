@@ -1,34 +1,98 @@
 
-import { useState } from 'react';
+import { useEffect, useState } from 'react';
+
 import { registerUser } from '../services/authService';
+import { getBranches } from '../services/branchService';
+
+import type { ApiMessageResponse } from '../types/auth';
+import type { BranchResponse } from '../types/branch';
+
 
 interface SignupProps {
-    onSignupSuccess: (email: string) => void;
+    onSignupSuccess: (email: string, response: ApiMessageResponse) => void;
     onLoginClick: () => void;
 }
+
 
 function Signup({ onSignupSuccess, onLoginClick }: SignupProps) {
     const [name, setName] = useState('');
     const [email, setEmail] = useState('');
     const [password, setPassword] = useState('');
 
+    // ADDED: Available branches
+    const [branches, setBranches] = useState<BranchResponse[]>([]);
+
+    // ADDED: Selected branch ID
+    const [branchId, setBranchId] = useState('');
+
+    // ADDED: Branch loading state
+    const [branchLoading, setBranchLoading] = useState(true);
+    const [branchError, setBranchError] = useState('');
+
     const [loading, setLoading] = useState(false);
     const [error, setError] = useState('');
+
+
+    // ADDED: Load branches from backend
+    useEffect(() => {
+        let isMounted = true;
+
+        async function loadBranches() {
+            try {
+                setBranchLoading(true);
+                setBranchError('');
+
+                const branchData = await getBranches();
+
+                if (isMounted) {
+                    setBranches(branchData);
+                }
+            } catch (err) {
+                if (isMounted) {
+                    setBranchError(
+                        err instanceof Error
+                            ? err.message
+                            : 'Unable to load bank branches'
+                    );
+                }
+            } finally {
+                if (isMounted) {
+                    setBranchLoading(false);
+                }
+            }
+        }
+
+        loadBranches();
+
+        return () => {
+            isMounted = false;
+        };
+    }, []);
+
 
     async function handleSignup(event: React.FormEvent<HTMLFormElement>) {
         event.preventDefault();
 
         setError('');
+
+        // ADDED: Validate selected branch
+        if (!branchId) {
+            setError('Please select your bank branch.');
+            return;
+        }
+
         setLoading(true);
 
         try {
-            await registerUser({
+            const response = await registerUser({
                 name,
                 email,
                 password,
+                branch_id: Number(branchId),
             });
 
-            onSignupSuccess(email);
+            onSignupSuccess(email, response);
+
         } catch (err) {
             setError(
                 err instanceof Error
@@ -39,6 +103,7 @@ function Signup({ onSignupSuccess, onLoginClick }: SignupProps) {
             setLoading(false);
         }
     }
+
 
     return (
         <div className="orvian-auth-page">
@@ -135,6 +200,7 @@ function Signup({ onSignupSuccess, onLoginClick }: SignupProps) {
 
                 </section>
 
+
                 {/* RIGHT: SIGNUP FORM */}
                 <section className="orvian-form-panel">
 
@@ -185,6 +251,7 @@ function Signup({ onSignupSuccess, onLoginClick }: SignupProps) {
                                 />
                             </div>
 
+
                             <div className="orvian-field">
                                 <label htmlFor="signup-email">
                                     Email Address
@@ -203,6 +270,52 @@ function Signup({ onSignupSuccess, onLoginClick }: SignupProps) {
                                 />
                             </div>
 
+
+                            {/* ADDED: BRANCH SELECTION */}
+                            <div className="orvian-field">
+                                <label htmlFor="signup-branch">
+                                    Select Bank Branch
+                                </label>
+
+                                <select
+                                    id="signup-branch"
+                                    value={branchId}
+                                    onChange={(event) =>
+                                        setBranchId(event.target.value)
+                                    }
+                                    required
+                                    disabled={
+                                        branchLoading ||
+                                        branches.length === 0
+                                    }
+                                >
+                                    <option value="">
+                                        {branchLoading
+                                            ? 'Loading branches...'
+                                            : 'Select your branch'}
+                                    </option>
+
+                                    {branches.map((branch) => (
+                                        <option
+                                            key={branch.id}
+                                            value={branch.id}
+                                        >
+                                            {branch.name} — {branch.city}
+                                        </option>
+                                    ))}
+                                </select>
+
+                                {branchError && (
+                                    <p
+                                        className="orvian-error"
+                                        role="alert"
+                                    >
+                                        {branchError}
+                                    </p>
+                                )}
+                            </div>
+
+
                             <div className="orvian-field">
                                 <label htmlFor="signup-password">
                                     Password
@@ -217,21 +330,31 @@ function Signup({ onSignupSuccess, onLoginClick }: SignupProps) {
                                         setPassword(event.target.value)
                                     }
                                     autoComplete="new-password"
-                                    minLength={6}
+                                    minLength={8}
                                     required
                                 />
                             </div>
 
+
                             {error && (
-                                <p className="orvian-error">
+                                <p
+                                    className="orvian-error"
+                                    role="alert"
+                                >
                                     {error}
                                 </p>
                             )}
 
+
                             <button
                                 type="submit"
                                 className="orvian-submit-button"
-                                disabled={loading}
+                                disabled={
+                                    loading ||
+                                    branchLoading ||
+                                    branches.length === 0 ||
+                                    Boolean(branchError)
+                                }
                             >
                                 {loading
                                     ? 'Creating Account...'
@@ -241,6 +364,7 @@ function Signup({ onSignupSuccess, onLoginClick }: SignupProps) {
                             </button>
 
                         </form>
+
 
                         <div className="orvian-signup-option">
                             <span>Already have an account?</span>
@@ -253,6 +377,7 @@ function Signup({ onSignupSuccess, onLoginClick }: SignupProps) {
                                 Sign In
                             </button>
                         </div>
+
 
                         <div className="orvian-form-footer">
                             © 2026 ORVIAN BANK. All rights reserved.

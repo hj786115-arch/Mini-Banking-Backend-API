@@ -1,21 +1,27 @@
-from fastapi import APIRouter, HTTPException, Depends
-from sqlalchemy.orm import Session
-from typing import List, cast
+from typing import Annotated, cast
 
-# Security dependencies (extract the current user/admin from the JWT token)
+from fastapi import APIRouter, HTTPException, Depends, Path
+from sqlalchemy.orm import Session
+
+# Security dependencies
 from app.config.security import get_current_user, get_current_admin
 
 # Database session dependency
 from app.db.session import get_db
 
-# User model (for type hints)
+# User and account models
 from app.models.user import UserDB
 
-# Schemas (request/response validation)
-from app.schemas.account import AccountCreate, AccountResponse
+# Schemas
+from app.schemas.account import (
+    AccountCreate,
+    AccountResponse,
+    AccountStatusUpdate,
+)
 
-# All account business logic will come from the service
+# Account business logic
 from app.services import account_service
+
 
 router = APIRouter(prefix="/accounts", tags=["Accounts"])
 
@@ -26,42 +32,85 @@ router = APIRouter(prefix="/accounts", tags=["Accounts"])
 @router.post("/create", response_model=AccountResponse, status_code=201)
 def create_account(
     account_data: AccountCreate,
-    db: Session = Depends(get_db),
-    current_user: UserDB = Depends(get_current_user),  # Login is required
+    db: Annotated[Session, Depends(get_db)],
+    current_user: Annotated[UserDB, Depends(get_current_user)],
 ):
-    # Call the service: account-number generation and database save happen there
-    return account_service.create_account(
+    """
+    Creates an account for the authenticated user.
+
+    Tenant and branch are assigned by the backend
+    using the authenticated user's database record.
+    """
+
+    try:
+        return account_service.create_account(
+            db=db,
+            user=current_user,
+            account_type=account_data.account_type,
+        )
+
+    except ValueError as exc:
+        raise HTTPException(
+            status_code=400,
+            detail=str(exc),
+        ) from exc
+
+    except RuntimeError as exc:
+        raise HTTPException(
+            status_code=500,
+            detail="Unable to create account. Please try again.",
+        ) from exc
+
+
+# ==========================================================
+# 2. GET /accounts/me -> View your own accounts
+# ==========================================================
+# This must come before /{account_id}.
+@router.get("/me", response_model=list[AccountResponse])
+def get_my_accounts(
+    db: Annotated[Session, Depends(get_db)],
+    current_user: Annotated[UserDB, Depends(get_current_user)],
+):
+    """
+    Returns only accounts belonging to the logged-in user.
+    """
+
+    if current_user.tenant_id is None:
+        raise HTTPException(
+            status_code=403,
+            detail="User is not assigned to a valid tenant",
+        )
+
+    return account_service.get_accounts_by_user(
         db=db,
-        user=current_user,
-        account_type=account_data.account_type,
+        user_id=cast(int, current_user.id),
+        tenant_id=cast(int, current_user.tenant_id),
     )
 
 
 # ==========================================================
-# 2. GET /accounts/me -> View your accounts
-# (This must come before /{account_id}; otherwise, "me" will be treated as an ID)
+# 3. GET /accounts/all -> Admin views accounts in their tenant
 # ==========================================================
-@router.get("/me", response_model=List[AccountResponse])
-def get_my_accounts(
-    db: Session = Depends(get_db),
-    current_user: UserDB = Depends(get_current_user),
-):
-    # Accounts belonging only to the logged-in user
-    return account_service.get_accounts_by_user(db, cast(int, current_user.id))
-
-
-# ==========================================================
-# 3. GET /accounts/all -> Admin views all accounts in their tenant
-# (This should also come before /{account_id})
-# ==========================================================
-@router.get("/all", response_model=List[AccountResponse])
+# This must come before /{account_id}.
+@router.get("/all", response_model=list[AccountResponse])
 def get_all_tenant_accounts(
-    db: Session = Depends(get_db),
-    current_admin: UserDB = Depends(get_current_admin),  # Admin access only
+    db: Annotated[Session, Depends(get_db)],
+    current_admin: Annotated[UserDB, Depends(get_current_admin)],
 ):
-    # All accounts within the admin's tenant
+    """
+    Admin can view accounts across all branches
+    belonging to their own tenant.
+    """
+
+    if current_admin.tenant_id is None:
+        raise HTTPException(
+            status_code=403,
+            detail="Admin is not assigned to a valid tenant",
+        )
+
     return account_service.get_accounts_by_tenant(
-        db, cast(int, current_admin.tenant_id)
+        db=db,
+        tenant_id=cast(int, current_admin.tenant_id),
     )
 
 
@@ -70,29 +119,91 @@ def get_all_tenant_accounts(
 # ==========================================================
 @router.get("/{account_id}", response_model=AccountResponse)
 def get_account_by_id(
-    account_id: int,
-    db: Session = Depends(get_db),
-    current_user: UserDB = Depends(get_current_user),
+    account_id: Annotated[int, Path(gt=0)],
+    db: Annotated[Session, Depends(get_db)],
+    current_user: Annotated[UserDB, Depends(get_current_user)],
 ):
-    # Find the account through the service
-    account = account_service.get_account_by_id(db, account_id)
+    """
+    A normal user can view only their own account.
 
-    # Return 404 if the account does not exist
-    if not account:
-        raise HTTPException(status_code=404, detail="Account not found")
+    An admin can view accounts belonging to their tenant.
+    """
 
-    # Authorization check: does this account belong to the user?
-    is_owner = bool(account.user_id == current_user.id)
-
-    # Or is the user an admin for the account's tenant?
-    is_same_tenant_admin = bool(
-        current_user.role == "admin" and account.tenant_id == current_user.tenant_id
+    account = account_service.get_account_by_id(
+        db=db,
+        account_id=account_id,
     )
 
-    # If neither condition is met, return 403 Forbidden
-    if not is_owner and not is_same_tenant_admin:
+    # Account does not exist
+    if account is None:
         raise HTTPException(
-            status_code=403, detail="Not authorized to view this account"
+            status_code=404,
+            detail="Account not found",
+        )
+
+    account_tenant_id = cast(int, account.tenant_id)
+    account_user_id = cast(int, account.user_id)
+
+    current_tenant_id = current_user.tenant_id
+    current_user_id = cast(int, current_user.id)
+
+    # Verify account belongs to the same tenant
+    is_same_tenant = current_tenant_id is not None and account_tenant_id == cast(
+        int, current_tenant_id
+    )
+
+    # Normal user can view only their own account
+    is_owner = account_user_id == current_user_id and is_same_tenant
+
+    # Admin can view accounts across branches
+    # but only within their own tenant
+    is_same_tenant_admin = (
+        cast(str, getattr(current_user, "role")) == "admin"
+        and is_same_tenant
+    )
+
+    # Deny access if neither condition is satisfied
+    if not is_owner and not is_same_tenant_admin:
+        # 404 avoids revealing another customer's account existence
+        raise HTTPException(
+            status_code=404,
+            detail="Account not found",
+        )
+
+    return account
+
+
+@router.patch("/{account_id}/status", response_model=AccountResponse)
+def update_account_status(
+    account_id: Annotated[int, Path(gt=0)],
+    status_data: AccountStatusUpdate,
+    db: Annotated[Session, Depends(get_db)],
+    current_admin: Annotated[UserDB, Depends(get_current_admin)],
+):
+    if current_admin.tenant_id is None:
+        raise HTTPException(
+            status_code=403,
+            detail="Admin is not assigned to a valid tenant",
+        )
+
+    try:
+        account = account_service.set_account_frozen(
+            db=db,
+            account_id=account_id,
+            tenant_id=cast(int, current_admin.tenant_id),
+            actor_user_id=cast(int, current_admin.id),
+            is_frozen=status_data.is_frozen,
+        )
+    except RuntimeError as exc:
+        raise HTTPException(
+            status_code=500,
+            detail="Unable to update account status",
+        ) from exc
+
+    if account is None:
+        raise HTTPException(
+            status_code=404,
+            detail="Account not found",
         )
 
     return account
