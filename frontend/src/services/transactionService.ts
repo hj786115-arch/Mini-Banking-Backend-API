@@ -35,10 +35,12 @@ async function handleTransactionResponse<T>(
 
 export async function getTransactions(
     isAdmin: boolean,
+    limit = 20,
+    offset = 0,
 ): Promise<TransactionResponse[]> {
     const endpoint = isAdmin
-        ? '/transactions/all?limit=50&offset=0'
-        : '/transactions/me?limit=50&offset=0';
+        ? `/transactions/all?limit=${limit}&offset=${offset}`
+        : `/transactions/me?limit=${limit}&offset=${offset}`;
     const response = await authorizedFetch(endpoint, { method: 'GET' });
     return handleTransactionResponse<TransactionResponse[]>(response);
 }

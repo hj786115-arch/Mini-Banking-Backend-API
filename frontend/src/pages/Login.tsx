@@ -1,17 +1,19 @@
 
 import { useState } from 'react';
-import { loginUser } from '../services/authService';
+import { AuthRequestError, loginUser } from '../services/authService';
 
 interface LoginProps {
     onLoginSuccess: () => void | Promise<void>;
     onSignupClick: () => void;
     onForgotPasswordClick: () => void;
+    onVerifyAccountClick: (email: string) => void;
 }
 
 function Login({
     onLoginSuccess,
     onSignupClick,
     onForgotPasswordClick,
+    onVerifyAccountClick,
 }: LoginProps) {
     const [email, setEmail] = useState('');
     const [password, setPassword] = useState('');
@@ -28,6 +30,14 @@ function Login({
             await loginUser(email, password);
             await onLoginSuccess();
         } catch (err) {
+            if (
+                err instanceof AuthRequestError &&
+                err.status === 403 &&
+                err.message === 'Please verify your account with OTP first'
+            ) {
+                onVerifyAccountClick(email);
+                return;
+            }
             setError(
                 err instanceof Error
                     ? err.message

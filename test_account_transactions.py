@@ -2,6 +2,7 @@ import hashlib
 import hmac
 import json
 import unittest
+from datetime import datetime, timedelta
 from decimal import Decimal
 from typing import cast
 from time import time
@@ -20,6 +21,7 @@ from app.models import BranchDB, TenantDB, UserDB
 from app.models.admin_audit import AdminAuditLogDB
 from app.models.account import BankAccountDB
 from app.models.transaction import TransactionDB
+from app.schemas.transaction import TransactionResponse
 from app.services import account_service
 from app.services.transaction_service import (
     IdempotencyConflict,
@@ -121,6 +123,33 @@ class AccountTransactionTests(unittest.TestCase):
         self.assertEqual(self.source.balance, Decimal("90.00"))
         self.assertEqual(self.destination.balance, Decimal("15.00"))
         self.assertEqual(self.db.query(TransactionDB).count(), 1)
+
+    def test_naive_transaction_created_at_is_serialized_as_utc(self) -> None:
+        transaction = TransactionResponse.model_validate(
+            {
+                "id": 1,
+                "from_account_id": 1,
+                "to_account_id": 2,
+                "amount": "10.00",
+                "transaction_type": "transfer",
+                "status": "success",
+                "reversal_of_transaction_id": None,
+                "tenant_id": 1,
+                "from_branch_id": 1,
+                "to_branch_id": 1,
+                "payment_channel": "internal",
+                "currency": "PKR",
+                "external_reference": None,
+                "fee": "0.00",
+                "exchange_rate": None,
+                "created_at": datetime(2026, 1, 1, 12, 0, 0),
+            }
+        )
+
+        self.assertEqual(
+            transaction.created_at.utcoffset(),
+            timedelta(0),
+        )
 
     def test_reusing_key_with_different_amount_is_rejected(self) -> None:
         transfer_money(

@@ -1,3 +1,4 @@
+import logging
 from typing import Annotated, Literal
 
 from fastapi import (
@@ -32,6 +33,7 @@ from app.services.login_rate_limit import LoginRateLimitExceeded
 
 
 router = APIRouter(prefix="/auth", tags=["Authentication"])
+logger = logging.getLogger(__name__)
 
 
 # Cookie configuration
@@ -117,10 +119,7 @@ def register(
     except RuntimeError as exc:
         raise HTTPException(
             status_code=503,
-            detail=(
-                "Account was created, but the OTP email could not be delivered. "
-                "Please request a resend."
-            ),
+            detail="Registration could not be completed. Please try again.",
         ) from exc
 
     except Exception as exc:
@@ -278,6 +277,10 @@ def login(
         ) from exc
 
     except Exception as exc:
+        logger.error(
+            "Login processing failed (error type=%s)",
+            type(exc).__name__,
+        )
         raise HTTPException(
             status_code=500,
             detail="Unable to process login request.",

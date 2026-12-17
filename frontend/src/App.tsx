@@ -16,7 +16,6 @@ import { getAuthenticatedUser } from './services/profileService';
 import type { ApiMessageResponse, AuthenticatedUser } from './types/auth';
 import { clearAccessToken } from './services/tokenManager';
 
-import './App.css';
 import './pages/Auth.css';
 
 
@@ -124,6 +123,13 @@ function App() {
         setCurrentScreen('login');
     }
 
+    function handleVerifyAccount(email: string) {
+        setUserEmail(email);
+        setOtpNotice('Enter the verification code sent to your email.');
+        setOtpEmailDeliveryPending(false);
+        setCurrentScreen('otp');
+    }
+
 
     // Login successful
     async function handleLoginSuccess() {
@@ -195,10 +201,12 @@ function App() {
                         isSignup ? 'auth-flow-left' : 'auth-flow-active'
                     }`}
                     aria-hidden={isSignup}
+                    inert={isSignup}
                 >
                     <Login
                         onLoginSuccess={handleLoginSuccess}
                         onSignupClick={() => setCurrentScreen('signup')}
+                        onVerifyAccountClick={handleVerifyAccount}
                         onForgotPasswordClick={() =>
                             setCurrentScreen('forgot-password')
                         }
@@ -212,6 +220,7 @@ function App() {
                         isSignup ? 'auth-flow-active' : 'auth-flow-right'
                     }`}
                     aria-hidden={!isSignup}
+                    inert={!isSignup}
                 >
                     <Signup
                         onSignupSuccess={handleSignupSuccess}
@@ -254,6 +263,7 @@ function App() {
             <ResetPassword
                 email={userEmail}
                 onSuccess={handlePasswordResetSuccess}
+                onLoginClick={() => setCurrentScreen('login')}
             />
         );
     }

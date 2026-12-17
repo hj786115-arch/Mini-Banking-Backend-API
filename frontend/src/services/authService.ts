@@ -14,14 +14,25 @@ import {
 
 const API_URL = import.meta.env.VITE_API_URL;
 
+export class AuthRequestError extends Error {
+    readonly status: number;
+
+    constructor(message: string, status: number) {
+        super(message);
+        this.name = 'AuthRequestError';
+        this.status = status;
+    }
+}
+
 
 // Reusable response handler
 async function handleResponse<T>(response: Response): Promise<T> {
     const data = await response.json();
 
     if (!response.ok) {
-        throw new Error(
-            data.detail || data.message || 'Something went wrong'
+        throw new AuthRequestError(
+            data.detail || data.message || 'Something went wrong',
+            response.status,
         );
     }
 

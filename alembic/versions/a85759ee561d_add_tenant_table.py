@@ -7,9 +7,6 @@ Create Date: 2026-12-14 14:35:39.909624
 """
 from typing import Sequence, Union
 
-from alembic import op
-
-
 # revision identifiers, used by Alembic.
 revision: str = 'a85759ee561d'
 down_revision: Union[str, Sequence[str], None] = 'e3df196282b1'

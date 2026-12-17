@@ -1,6 +1,10 @@
 import unittest
 from unittest.mock import MagicMock, patch
 
+from pydantic import ValidationError
+
+from app.schemas.auth import ResetPasswordRequest, UserRegister
+from app.schemas.user import UserCreate
 from app.services import auth_service
 from app.services.otp_service import hash_otp, verify_otp_hash
 
@@ -23,6 +27,33 @@ class OTPHashTests(unittest.TestCase):
     def test_malformed_or_legacy_plaintext_hash_is_rejected(self) -> None:
         self.assertFalse(verify_otp_hash("123456", "123456"))
         self.assertFalse(verify_otp_hash("123456", "invalid$scrypt$hash"))
+
+    def test_reset_password_rejects_passwords_over_bcrypt_byte_limit(self) -> None:
+        with self.assertRaisesRegex(ValidationError, "72 UTF-8 bytes"):
+            ResetPasswordRequest(
+                email="user@example.com",
+                otp_code="123456",
+                new_password="a" * 73,
+            )
+
+        with self.assertRaisesRegex(ValidationError, "72 UTF-8 bytes"):
+            ResetPasswordRequest(
+                email="user@example.com",
+                otp_code="123456",
+                new_password="é" * 37,
+            )
+
+    def test_user_schemas_reject_whitespace_only_names(self) -> None:
+        with self.assertRaises(ValidationError):
+            UserCreate(name="  ", email="user@example.com")
+
+        with self.assertRaises(ValidationError):
+            UserRegister(
+                name="  ",
+                email="user@example.com",
+                password="SecurePass123!",
+                branch_id=1,
+            )
 
     def test_signup_verification_rolls_back_when_user_is_missing(self) -> None:
         db = MagicMock()

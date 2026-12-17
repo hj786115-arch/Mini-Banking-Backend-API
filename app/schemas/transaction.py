@@ -1,4 +1,4 @@
-from datetime import datetime
+from datetime import datetime, timezone
 from decimal import Decimal
 from typing import Any
 
@@ -234,5 +234,17 @@ class TransactionResponse(BaseModel):
     )
 
     created_at: datetime
+
+    @field_validator("created_at", mode="before")
+    @classmethod
+    def assume_utc_for_naive_created_at(cls, value: Any) -> Any:
+        if isinstance(value, datetime) and value.tzinfo is None:
+            return value.replace(tzinfo=timezone.utc)
+        if isinstance(value, str):
+            parsed = datetime.fromisoformat(value.replace("Z", "+00:00"))
+            if parsed.tzinfo is None:
+                return parsed.replace(tzinfo=timezone.utc)
+            return parsed
+        return value
 
     model_config = ConfigDict(from_attributes=True)

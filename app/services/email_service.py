@@ -3,6 +3,7 @@ import smtplib
 from email.message import EmailMessage
 from html import escape
 from datetime import datetime, timedelta, timezone
+from typing import cast
 
 from sqlalchemy.orm import Session
 
@@ -231,24 +232,34 @@ def process_pending_email_retries(
                 db.commit()
                 continue
 
+            purpose = cast(str, getattr(item, "purpose"))
+            if purpose == "signup" and cast(
+                bool,
+                getattr(user, "is_verified"),
+            ):
+                setattr(item, "status", "failed")
+                setattr(item, "last_error_type", "AccountAlreadyVerified")
+                db.commit()
+                continue
+
             otp_code = otp_service.create_and_save_otp(
                 db,
                 user,
-                purpose=item.purpose,
+                purpose=purpose,
             )
             db.commit()
 
             if send_otp_email(
-                item.receiver_email,
+                cast(str, getattr(item, "receiver_email")),
                 otp_code,
-                purpose=item.purpose,
+                purpose=purpose,
             ):
                 setattr(item, "status", "sent")
                 setattr(item, "sent_at", now)
                 db.commit()
                 sent_count += 1
             else:
-                attempts = int(item.attempts) + 1
+                attempts = cast(int, getattr(item, "attempts")) + 1
                 setattr(item, "attempts", attempts)
                 setattr(item, "last_error_type", "DeliveryFailed")
                 setattr(
@@ -265,7 +276,7 @@ def process_pending_email_retries(
                 db.commit()
         except Exception as exc:
             db.rollback()
-            attempts = int(item.attempts) + 1
+            attempts = cast(int, getattr(item, "attempts")) + 1
             setattr(item, "attempts", attempts)
             setattr(item, "last_error_type", type(exc).__name__)
             setattr(

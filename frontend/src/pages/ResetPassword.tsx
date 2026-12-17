@@ -6,11 +6,13 @@ import AuthSplitLayout from '../components/AuthSplitLayout';
 interface ResetPasswordProps {
     email: string;
     onSuccess: () => void;
+    onLoginClick: () => void;
 }
 
 function ResetPassword({
     email,
     onSuccess,
+    onLoginClick,
 }: ResetPasswordProps) {
     const [otpCode, setOtpCode] = useState('');
     const [newPassword, setNewPassword] = useState('');
@@ -129,6 +131,16 @@ function ResetPassword({
                     {!loading && <span>→</span>}
                 </button>
             </form>
+            <div className="orvian-signup-option">
+                <span>Remembered your password?</span>
+                <button
+                    className="orvian-text-link"
+                    type="button"
+                    onClick={onLoginClick}
+                >
+                    Back to sign in
+                </button>
+            </div>
         </AuthSplitLayout>
     );
 }

@@ -61,8 +61,10 @@ def _is_supported_otp_hash(value: str) -> bool:
 def upgrade() -> None:
     """Hash plaintext OTPs before removing the unused legacy user column."""
     if context.is_offline_mode():
-        op.drop_column("users", "otp_code")
-        return
+        raise RuntimeError(
+            "This migration hashes OTP values with per-row random salts and "
+            "cannot be safely rendered offline."
+        )
 
     bind = op.get_bind()
     rows = bind.execute(

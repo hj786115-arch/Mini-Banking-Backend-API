@@ -40,6 +40,10 @@ router = APIRouter(
 logger = logging.getLogger(__name__)
 
 
+async def get_raw_request_body(request: Request) -> bytes:
+    return await request.body()
+
+
 # ==========================================================
 # 1. VERIFY PAYMENT PROVIDER SIGNATURE
 # ==========================================================
@@ -164,9 +168,9 @@ def find_existing_event(
     response_model=TransactionResponse,
     status_code=201,
 )
-async def deposit_webhook(
-    request: Request,
+def deposit_webhook(
     response: Response,
+    raw_body: bytes = Depends(get_raw_request_body),
     db: Session = Depends(get_db),
     # Provider authentication headers
     signature: str | None = Header(
@@ -195,12 +199,7 @@ async def deposit_webhook(
         )
 
     # ------------------------------------------------------
-    # 2. Read original request body
-    # ------------------------------------------------------
-    raw_body = await request.body()
-
-    # ------------------------------------------------------
-    # 3. Verify provider signature
+    # 2. Verify provider signature
     # ------------------------------------------------------
     verify_webhook_signature(
         payload_body=raw_body,
@@ -209,7 +208,7 @@ async def deposit_webhook(
     )
 
     # ------------------------------------------------------
-    # 4. Validate request schema
+    # 3. Validate request schema
     # ------------------------------------------------------
     try:
         payload = DepositWebhookRequest.model_validate_json(raw_body)
@@ -221,7 +220,7 @@ async def deposit_webhook(
         )
 
     # ------------------------------------------------------
-    # 5. Validate event type
+    # 4. Validate event type
     # ------------------------------------------------------
     if payload.event != "deposit.success":
         raise HTTPException(
@@ -230,7 +229,7 @@ async def deposit_webhook(
         )
 
     # ------------------------------------------------------
-    # 6. Validate amount
+    # 5. Validate amount
     # ------------------------------------------------------
     if not payload.amount.is_finite() or payload.amount <= Decimal("0"):
         raise HTTPException(
@@ -239,12 +238,12 @@ async def deposit_webhook(
         )
 
     # ------------------------------------------------------
-    # 7. Get trusted provider identity from backend config
+    # 6. Get trusted provider identity from backend config
     # ------------------------------------------------------
     provider_name = settings.PAYMENT_WEBHOOK_PROVIDER
 
     # ------------------------------------------------------
-    # 8. Check whether event was already processed
+    # 7. Check whether event was already processed
     # ------------------------------------------------------
     existing_transaction = find_existing_event(
         db=db,
@@ -261,7 +260,7 @@ async def deposit_webhook(
         return existing_transaction
 
     # ------------------------------------------------------
-    # 9. Lock the destination account
+    # 8. Lock the destination account
     # ------------------------------------------------------
     account = (
         db.query(BankAccountDB)
@@ -286,7 +285,7 @@ async def deposit_webhook(
         )
 
     # ------------------------------------------------------
-    # 10. Verify receiving branch
+    # 9. Verify receiving branch
     # ------------------------------------------------------
     if account.branch_id is None:
         raise HTTPException(
@@ -310,7 +309,7 @@ async def deposit_webhook(
         )
 
     # ------------------------------------------------------
-    # 11. Check duplicate event again after locking account
+    # 10. Check duplicate event again after locking account
     # ------------------------------------------------------
     existing_transaction = find_existing_event(
         db=db,
@@ -325,7 +324,7 @@ async def deposit_webhook(
         return existing_transaction
 
     # ------------------------------------------------------
-    # 12. Credit account and save transaction atomically
+    # 11. Credit account and save transaction atomically
     # ------------------------------------------------------
     try:
         current_balance = Decimal(str(account.balance or "0.00"))

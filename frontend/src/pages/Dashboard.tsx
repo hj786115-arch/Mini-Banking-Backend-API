@@ -23,6 +23,8 @@ import {
 } from '../services/transactionService';
 import './Dashboard.css';
 
+const TRANSACTION_PAGE_SIZE = 20;
+
 interface DashboardProps {
     currentUser: AuthenticatedUser;
     logoutError: string;
@@ -52,6 +54,8 @@ function Dashboard({
     const [loadError, setLoadError] = useState('');
     const [isLoggingOut, setIsLoggingOut] = useState(false);
     const [transactions, setTransactions] = useState<TransactionResponse[]>([]);
+    const [transactionPage, setTransactionPage] = useState(0);
+    const [hasMoreTransactions, setHasMoreTransactions] = useState(false);
     const [transactionError, setTransactionError] = useState('');
     const [isLoadingTransactions, setIsLoadingTransactions] = useState(true);
     const [sourceAccountId, setSourceAccountId] = useState('');
@@ -102,11 +106,18 @@ function Dashboard({
         }
     }, [currentUser.role]);
 
-    const loadTransactions = useCallback(async () => {
+    const loadTransactions = useCallback(async (page = 0) => {
         setIsLoadingTransactions(true);
         setTransactionError('');
         try {
-            setTransactions(await getTransactions(currentUser.role === 'admin'));
+            const result = await getTransactions(
+                currentUser.role === 'admin',
+                TRANSACTION_PAGE_SIZE,
+                page * TRANSACTION_PAGE_SIZE,
+            );
+            setTransactions(result);
+            setTransactionPage(page);
+            setHasMoreTransactions(result.length === TRANSACTION_PAGE_SIZE);
         } catch (error) {
             setTransactionError(
                 error instanceof Error
@@ -120,7 +131,7 @@ function Dashboard({
 
     useEffect(() => {
         void loadAccounts();
-        void loadTransactions();
+        void loadTransactions(0);
     }, [loadAccounts, loadTransactions]);
 
     function getIdempotencyKey(request: InternalTransferRequest): string {
@@ -165,7 +176,7 @@ function Dashboard({
             );
             setRecipientAccountNumber('');
             setTransferAmount('');
-            await Promise.all([loadAccounts(), loadTransactions()]);
+            await Promise.all([loadAccounts(), loadTransactions(0)]);
         } catch (error) {
             if (
                 error instanceof TransactionRequestError &&
@@ -230,7 +241,7 @@ function Dashboard({
                 current === null ? current : { ...current, status: 'reversed' }
             );
             setReversalNotice(`Reversal completed. Reference: ${reversal.id}`);
-            await Promise.all([loadAccounts(), loadTransactions()]);
+            await Promise.all([loadAccounts(), loadTransactions(0)]);
         } catch (error) {
             setReversalError(
                 error instanceof Error
@@ -374,7 +385,7 @@ function Dashboard({
                         className="dashboard-refresh"
                         onClick={() => {
                             void loadAccounts();
-                            void loadTransactions();
+                            void loadTransactions(transactionPage);
                         }}
                         disabled={isLoading}
                     >
@@ -411,6 +422,22 @@ function Dashboard({
                         <strong>{isLoading ? '—' : frozenAccounts}</strong>
                         <small>{isAdmin ? 'Accounts requiring review' : 'Contact support if you need help'}</small>
                     </article>
+                </section>
+
+                <section className="dashboard-profile" aria-labelledby="profile-title">
+                    <div className="dashboard-section-heading">
+                        <div>
+                            <h2 id="profile-title">Your profile</h2>
+                            <p>Account identity and access details.</p>
+                        </div>
+                    </div>
+                    <dl className="dashboard-profile-details">
+                        <div><dt>Name</dt><dd>{currentUser.name}</dd></div>
+                        <div><dt>Email</dt><dd>{currentUser.email}</dd></div>
+                        <div><dt>Access</dt><dd>{isAdmin ? 'Tenant administrator' : 'Personal banking'}</dd></div>
+                        <div><dt>Tenant</dt><dd>{currentUser.tenant_id ?? 'Not assigned'}</dd></div>
+                        <div><dt>Branch</dt><dd>{currentUser.branch_id ?? 'Not assigned'}</dd></div>
+                    </dl>
                 </section>
 
                 {!isAdmin && (
@@ -540,6 +567,25 @@ function Dashboard({
                                 </article>
                             ))}
                         </div>
+                    )}
+                    {!isLoadingTransactions && !transactionError && (
+                        <nav className="dashboard-pagination" aria-label="Transaction pages">
+                            <button
+                                type="button"
+                                onClick={() => void loadTransactions(transactionPage - 1)}
+                                disabled={transactionPage === 0}
+                            >
+                                Previous
+                            </button>
+                            <span>Page {transactionPage + 1}</span>
+                            <button
+                                type="button"
+                                onClick={() => void loadTransactions(transactionPage + 1)}
+                                disabled={!hasMoreTransactions}
+                            >
+                                Next
+                            </button>
+                        </nav>
                     )}
                 </section>
 

@@ -22,6 +22,7 @@ from app.models import (
 )
 from app.schemas.auth import UserRegister
 from app.services import auth_service
+from app.services.email_service import process_pending_email_retries
 from app.services.login_rate_limit import (
     EMAIL_MAX_ATTEMPTS,
     IP_MAX_ATTEMPTS,
@@ -336,6 +337,30 @@ class AuthLifecycleTests(unittest.TestCase):
             )
             .count(),
             1,
+        )
+
+    def test_email_retry_does_not_send_signup_otp_to_verified_user(self) -> None:
+        outbox_item = EmailOutboxDB(
+            user_id=self.user.id,
+            receiver_email=self.user.email,
+            purpose="signup",
+            status="pending",
+            attempts=0,
+            next_attempt_at=datetime.now(timezone.utc),
+        )
+        self.db.add(outbox_item)
+        self.db.commit()
+
+        with patch("app.services.email_service.send_otp_email") as send_email:
+            sent_count = process_pending_email_retries(self.db)
+
+        self.assertEqual(sent_count, 0)
+        send_email.assert_not_called()
+        self.db.refresh(outbox_item)
+        self.assertEqual(outbox_item.status, "failed")
+        self.assertEqual(
+            outbox_item.last_error_type,
+            "AccountAlreadyVerified",
         )
 
 

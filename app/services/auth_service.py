@@ -672,6 +672,10 @@ def reset_user_password(
         db.rollback()
         raise
 
+    except RuntimeError:
+        db.rollback()
+        raise
+
     except Exception:
         db.rollback()
         logger.exception("Password reset failed")
