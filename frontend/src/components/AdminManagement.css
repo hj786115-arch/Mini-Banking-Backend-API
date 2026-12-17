@@ -1,5 +1,14 @@
 .admin-management {
-    margin-top: 44px;
+    margin-top: 0;
+    color: #0f172a;
+}
+
+.admin-management .dashboard-section-heading h2 {
+    color: #0f172a;
+}
+
+.admin-management .dashboard-section-heading p {
+    color: #64748b;
 }
 
 .admin-audit-panel {
@@ -7,7 +16,7 @@
 }
 
 .admin-audit-list {
-    border-top: 1px solid #f0edf3;
+    border-top: 1px solid #e2e8f0;
 }
 
 .admin-audit-row {
@@ -16,7 +25,7 @@
     align-items: flex-start;
     justify-content: space-between;
     gap: 18px;
-    border-bottom: 1px solid #f0edf3;
+    border-bottom: 1px solid #e2e8f0;
 }
 
 .admin-audit-main {
@@ -26,7 +35,7 @@
 }
 
 .admin-audit-main strong {
-    color: #352744;
+    color: #0f172a;
     font-size: 12px;
     text-transform: capitalize;
 }
@@ -34,7 +43,7 @@
 .admin-audit-main span,
 .admin-audit-main small,
 .admin-audit-row time {
-    color: #81798a;
+    color: #64748b;
     font-size: 10px;
 }
 
@@ -49,13 +58,26 @@
     gap: 18px;
 }
 
+.admin-management .dashboard-refresh {
+    border-color: #e2e8f0;
+    background: #ffffff;
+    color: #334155;
+}
+
+.admin-management .dashboard-refresh:hover:not(:disabled) {
+    background: #f5f3ff;
+    border-color: #c4b5fd;
+    color: #5b21b6;
+}
+
 .admin-panel {
     min-width: 0;
     padding: 20px;
-    border: 1px solid #ece7f1;
+    border: 1px solid rgba(226, 232, 240, 0.8);
     border-radius: 14px;
     background: #ffffff;
-    box-shadow: 0 8px 26px rgba(39, 19, 65, 0.04);
+    color: #0f172a;
+    box-shadow: 0 2px 10px rgba(15, 23, 42, 0.03);
 }
 
 .admin-panel-heading {
@@ -67,12 +89,12 @@
 
 .admin-panel-heading h3 {
     margin: 0;
-    color: #281d35;
+    color: #0f172a;
     font-size: 16px;
 }
 
 .admin-panel-heading span {
-    color: #81798a;
+    color: #64748b;
     font-size: 11px;
 }
 
@@ -88,7 +110,7 @@
     display: flex;
     flex-direction: column;
     gap: 6px;
-    color: #554863;
+    color: #475569;
     font-size: 11px;
     font-weight: 700;
 }
@@ -98,11 +120,18 @@
     width: 100%;
     height: 39px;
     padding: 0 10px;
-    border: 1px solid #e3dce9;
+    border: 1px solid #e2e8f0;
     border-radius: 8px;
-    color: #352744;
-    background: #ffffff;
+    color: #0f172a;
+    background: #f8fafc;
     font-size: 12px;
+}
+
+.admin-branch-form input:focus,
+.admin-role-form input:focus {
+    border-color: #7c3aed;
+    outline: none;
+    box-shadow: 0 0 0 3px rgba(124, 58, 237, 0.12);
 }
 
 .admin-form-actions {
@@ -115,19 +144,26 @@
 .admin-secondary-button {
     min-height: 34px;
     padding: 0 12px;
-    border: 0;
+    border: 1px solid #e2e8f0;
     border-radius: 7px;
-    background: #60348a;
-    color: #ffffff;
+    background: #ffffff;
+    color: #334155;
     font-size: 11px;
     font-weight: 700;
     cursor: pointer;
+    transition: background-color 0.15s, border-color 0.15s;
 }
 
 .admin-secondary-button {
-    border: 1px solid #e3dce9;
     background: #ffffff;
-    color: #60348a;
+    color: #334155;
+}
+
+.admin-form-actions button:hover:not(:disabled),
+.admin-secondary-button:hover:not(:disabled) {
+    border-color: #c4b5fd;
+    background: #f5f3ff;
+    color: #5b21b6;
 }
 
 .admin-form-actions button:disabled,
@@ -139,7 +175,7 @@
 .admin-branch-list,
 .admin-user-list {
     margin-top: 18px;
-    border-top: 1px solid #f0edf3;
+    border-top: 1px solid #e2e8f0;
 }
 
 .admin-branch-row,
@@ -149,7 +185,7 @@
     align-items: flex-start;
     justify-content: space-between;
     gap: 12px;
-    border-bottom: 1px solid #f0edf3;
+    border-bottom: 1px solid #e2e8f0;
 }
 
 .admin-branch-row > div,
@@ -163,15 +199,19 @@
 .admin-branch-row strong,
 .admin-user-info strong {
     overflow-wrap: anywhere;
-    color: #352744;
+    color: #0f172a;
     font-size: 12px;
+}
+
+.admin-user-info strong {
+    text-transform: capitalize;
 }
 
 .admin-branch-row span,
 .admin-user-info span,
 .admin-user-info small {
     overflow-wrap: anywhere;
-    color: #81798a;
+    color: #64748b;
     font-size: 10px;
 }
 
@@ -185,18 +225,18 @@
 }
 
 .admin-inline-warning {
-    color: #b94a16;
+    color: #fbbf24;
     font-size: 10px;
 }
 
 .admin-self-label {
-    color: #81798a;
+    color: #64748b;
     font-size: 11px;
 }
 
 .admin-empty {
     margin: 14px 0 0;
-    color: #81798a;
+    color: #64748b;
     font-size: 12px;
 }
 
@@ -209,8 +249,119 @@
 }
 
 .admin-page-controls span {
-    color: #81798a;
+    color: #64748b;
     font-size: 10px;
+}
+
+.admin-management .dashboard-alert {
+    border-color: #fecaca;
+    background: #fef2f2;
+    color: #b91c1c;
+}
+
+.admin-management .dashboard-success,
+.admin-status-message {
+    display: flex;
+    align-items: center;
+    gap: 10px;
+    border-color: #ddd6fe;
+    background: #ffffff;
+    color: #334155;
+    box-shadow: 0 12px 32px rgba(15, 23, 42, 0.14);
+}
+
+.admin-status-message svg {
+    width: 18px;
+    height: 18px;
+    flex: none;
+    color: #7c3aed;
+}
+
+.admin-status-message {
+    position: fixed;
+    top: 96px;
+    right: 24px;
+    z-index: 60;
+    width: min(440px, calc(100vw - 32px));
+    box-sizing: border-box;
+    margin: 0;
+}
+
+body.dark-mode .admin-management,
+body.dark-mode .admin-management .dashboard-section-heading h2,
+body.dark-mode .admin-panel-heading h3,
+body.dark-mode .admin-branch-row strong,
+body.dark-mode .admin-user-info strong,
+body.dark-mode .admin-audit-main strong {
+    color: #f0e8f8;
+}
+
+body.dark-mode .admin-management .dashboard-section-heading p,
+body.dark-mode .admin-panel-heading span,
+body.dark-mode .admin-audit-main span,
+body.dark-mode .admin-audit-main small,
+body.dark-mode .admin-audit-row time,
+body.dark-mode .admin-branch-row span,
+body.dark-mode .admin-user-info span,
+body.dark-mode .admin-user-info small,
+body.dark-mode .admin-self-label,
+body.dark-mode .admin-empty,
+body.dark-mode .admin-page-controls span {
+    color: #a99bb5;
+}
+
+body.dark-mode .admin-panel {
+    border-color: #3a2560;
+    background: #241735;
+    color: #f0e8f8;
+}
+
+body.dark-mode .admin-audit-list,
+body.dark-mode .admin-audit-row,
+body.dark-mode .admin-branch-list,
+body.dark-mode .admin-user-list {
+    border-color: #3a2560;
+}
+
+body.dark-mode .admin-branch-form label,
+body.dark-mode .admin-role-form label {
+    color: #d4c5e5;
+}
+
+body.dark-mode .admin-branch-form input,
+body.dark-mode .admin-role-form input {
+    border-color: #3a2560;
+    background: #1a1026;
+    color: #f0e8f8;
+}
+
+body.dark-mode .admin-form-actions button,
+body.dark-mode .admin-secondary-button,
+body.dark-mode .admin-management .dashboard-refresh {
+    border-color: rgba(255, 255, 255, 0.15);
+    background: #2a1947;
+    color: #ffffff;
+}
+
+body.dark-mode .admin-form-actions button:hover:not(:disabled),
+body.dark-mode .admin-secondary-button:hover:not(:disabled),
+body.dark-mode .admin-management .dashboard-refresh:hover:not(:disabled) {
+    border-color: rgba(255, 255, 255, 0.25);
+    background: #5b32a8;
+    color: #ffffff;
+}
+
+body.dark-mode .admin-management .dashboard-alert {
+    border-color: rgba(248, 113, 113, 0.35);
+    background: #2b1524;
+    color: #fecdd3;
+}
+
+body.dark-mode .admin-management .dashboard-success,
+body.dark-mode .admin-status-message {
+    border-color: rgba(196, 181, 253, 0.3);
+    background: #1e1233;
+    color: #ffffff;
 }
 
 @media (max-width: 900px) {

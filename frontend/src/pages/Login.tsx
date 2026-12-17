@@ -17,6 +17,7 @@ function Login({
 }: LoginProps) {
     const [email, setEmail] = useState('');
     const [password, setPassword] = useState('');
+    const [showPassword, setShowPassword] = useState(false);
     const [loading, setLoading] = useState(false);
     const [error, setError] = useState('');
 
@@ -188,17 +189,43 @@ function Login({
                                     Password
                                 </label>
 
-                                <input
-                                    id="login-password"
-                                    type="password"
-                                    placeholder="Enter your password"
-                                    value={password}
-                                    onChange={(event) =>
-                                        setPassword(event.target.value)
-                                    }
-                                    autoComplete="current-password"
-                                    required
-                                />
+                                <div className="orvian-password-input">
+                                    <input
+                                        id="login-password"
+                                        type={showPassword ? 'text' : 'password'}
+                                        placeholder="Enter your password"
+                                        value={password}
+                                        onChange={(event) =>
+                                            setPassword(event.target.value)
+                                        }
+                                        autoComplete="current-password"
+                                        required
+                                    />
+                                    {password.length > 0 && (
+                                        <button
+                                            type="button"
+                                            className="orvian-password-toggle"
+                                            aria-label={showPassword ? 'Hide password' : 'Show password'}
+                                            aria-pressed={showPassword}
+                                            onClick={() => setShowPassword((visible) => !visible)}
+                                        >
+                                            <svg
+                                                viewBox="0 0 24 24"
+                                                fill="none"
+                                                stroke="currentColor"
+                                                strokeWidth="1.8"
+                                                strokeLinecap="round"
+                                                strokeLinejoin="round"
+                                                aria-hidden="true"
+                                            >
+                                                <path d="M2 12s3.6-7 10-7 10 7 10 7-3.6 7-10 7S2 12 2 12z" />
+                                                {showPassword
+                                                    ? <path d="m3 3 18 18" />
+                                                    : <circle cx="12" cy="12" r="3" />}
+                                            </svg>
+                                        </button>
+                                    )}
+                                </div>
                             </div>
 
                             <div className="orvian-forgot-row">

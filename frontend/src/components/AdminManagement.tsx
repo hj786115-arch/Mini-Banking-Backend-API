@@ -98,6 +98,18 @@ function AdminManagement({
         void loadAuditLogs();
     }, [auditRefreshKey, loadAuditLogs]);
 
+    useEffect(() => {
+        if (!notice) {
+            return;
+        }
+
+        const timeoutId = window.setTimeout(() => {
+            setNotice('');
+        }, 4000);
+
+        return () => window.clearTimeout(timeoutId);
+    }, [notice]);
+
     function startBranchEdit(branch: BranchResponse) {
         setEditingBranchId(branch.id);
         setBranchDraft({
@@ -194,7 +206,15 @@ function AdminManagement({
             </div>
 
             {error && <p className="dashboard-alert" role="alert">{error}</p>}
-            {notice && <p className="dashboard-success" role="status">{notice}</p>}
+            {notice && (
+                <div className="dashboard-success admin-status-message" role="status">
+                    <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true">
+                        <path d="M20 6 9 17l-5-5" />
+                        <circle cx="12" cy="12" r="10" />
+                    </svg>
+                    <span>{notice}</span>
+                </div>
+            )}
 
             <div className="admin-management-grid">
                 <section className="admin-panel">
@@ -474,7 +494,7 @@ function AdminManagement({
                                     : entry.target_branch_id !== null
                                         ? `Branch #${entry.target_branch_id}`
                                         : entry.target_transaction_id !== null
-                                            ? `Transaction #${entry.target_transaction_id}`
+                                        ? `Transaction REF-${String(entry.target_transaction_id).padStart(4, '0')}`
                                             : 'Unknown target';
                             const roleChange =
                                 entry.old_role !== null && entry.new_role !== null;

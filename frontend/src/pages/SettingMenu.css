@@ -1,0 +1,203 @@
+.dashboard-sidebar-bottom {
+    position: relative;
+}
+
+.settings-popup {
+    --sp-bg: #ffffff;
+    --sp-text: #0f172a;
+    --sp-muted: #64748b;
+    --sp-border: #e2e8f0;
+    --sp-hover: rgba(124, 58, 237, 0.09);
+    --sp-accent: #7c3aed;
+    --sp-icon-bg: rgba(124, 58, 237, 0.12);
+
+    position: absolute;
+    left: 0;
+    right: 0;
+    bottom: calc(100% + 10px);
+    z-index: 50;
+    padding: 8px;
+    border: 1px solid var(--sp-border);
+    border-radius: 16px;
+    background: var(--sp-bg);
+    color: var(--sp-text);
+    text-align: left;
+    box-shadow: 0 18px 48px rgba(20, 8, 48, 0.35);
+    transform-origin: bottom center;
+    animation: settings-popup-in 160ms ease-out;
+}
+
+body.dark-mode .settings-popup {
+    --sp-bg: #231640;
+    --sp-text: #f4efff;
+    --sp-muted: #a89cc8;
+    --sp-border: rgba(196, 181, 253, 0.18);
+    --sp-hover: rgba(167, 139, 250, 0.14);
+    --sp-accent: #c4b5fd;
+    --sp-icon-bg: rgba(167, 139, 250, 0.16);
+}
+
+@keyframes settings-popup-in {
+    from {
+        opacity: 0;
+        transform: translateY(8px) scale(0.97);
+    }
+    to {
+        opacity: 1;
+        transform: translateY(0) scale(1);
+    }
+}
+
+.settings-popup-title {
+    margin: 4px 10px 8px;
+    color: var(--sp-muted);
+    font-size: 0.7rem;
+    font-weight: 700;
+    letter-spacing: 0.1em;
+    text-transform: uppercase;
+}
+
+.settings-popup-item {
+    display: flex;
+    align-items: center;
+    gap: 12px;
+    width: 100%;
+    padding: 9px 10px;
+    border: 0;
+    border-radius: 12px;
+    background: transparent;
+    color: inherit;
+    font: inherit;
+    text-align: left;
+    cursor: pointer;
+    transition: background-color 150ms ease, transform 150ms ease;
+}
+
+.settings-popup-item:hover {
+    background: var(--sp-hover);
+}
+
+.settings-popup-item:active {
+    transform: scale(0.985);
+}
+
+.settings-popup-item:focus-visible {
+    outline: 2px solid var(--sp-accent);
+    outline-offset: 1px;
+}
+
+.settings-popup-icon {
+    position: relative;
+    display: grid;
+    flex: none;
+    width: 36px;
+    height: 36px;
+    place-items: center;
+    border-radius: 10px;
+    background: var(--sp-icon-bg);
+    color: var(--sp-accent);
+}
+
+.settings-popup-icon svg {
+    width: 19px;
+    height: 19px;
+}
+
+.settings-popup-label {
+    display: flex;
+    flex: 1;
+    flex-direction: column;
+    min-width: 0;
+}
+
+.settings-popup-label strong {
+    font-size: 0.92rem;
+    font-weight: 600;
+}
+
+.settings-popup-label small {
+    color: var(--sp-muted);
+    font-size: 0.75rem;
+}
+
+.settings-popup-chevron {
+    flex: none;
+    width: 16px;
+    height: 16px;
+    color: var(--sp-muted);
+}
+
+.settings-popup-divider {
+    height: 1px;
+    margin: 6px 6px;
+    background: var(--sp-border);
+}
+
+/* Sun / moon icon swap */
+.settings-theme-icon svg {
+    position: absolute;
+    transition: transform 300ms ease, opacity 300ms ease;
+}
+
+.settings-theme-icon .icon-sun {
+    color: #f59e0b;
+    opacity: 1;
+    transform: rotate(0) scale(1);
+}
+
+.settings-theme-icon .icon-moon {
+    opacity: 0;
+    transform: rotate(-70deg) scale(0.4);
+}
+
+.settings-theme-icon.is-dark .icon-sun {
+    opacity: 0;
+    transform: rotate(70deg) scale(0.4);
+}
+
+.settings-theme-icon.is-dark .icon-moon {
+    opacity: 1;
+    transform: rotate(0) scale(1);
+}
+
+/* Toggle switch */
+.settings-switch {
+    flex: none;
+    position: relative;
+    width: 40px;
+    height: 22px;
+    border-radius: 999px;
+    background: rgba(107, 100, 133, 0.35);
+    transition: background-color 200ms ease;
+}
+
+.settings-switch.is-on {
+    background: #7c3aed;
+}
+
+.settings-switch-thumb {
+    position: absolute;
+    top: 3px;
+    left: 3px;
+    width: 16px;
+    height: 16px;
+    border-radius: 50%;
+    background: #ffffff;
+    box-shadow: 0 1px 3px rgba(0, 0, 0, 0.3);
+    transition: transform 200ms ease;
+}
+
+.settings-switch.is-on .settings-switch-thumb {
+    transform: translateX(18px);
+}
+
+@media (prefers-reduced-motion: reduce) {
+    .settings-popup,
+    .settings-popup-item,
+    .settings-theme-icon svg,
+    .settings-switch,
+    .settings-switch-thumb {
+        animation: none;
+        transition: none;
+    }
+}

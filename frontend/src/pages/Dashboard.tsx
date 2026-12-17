@@ -2,11 +2,13 @@ import { useCallback, useEffect, useRef, useState } from 'react';
 
 import type { AccountResponse, AccountType } from '../types/account';
 import type { AuthenticatedUser } from '../types/auth';
+import type { BranchResponse } from '../types/branch';
 import type {
     InternalTransferRequest,
     TransactionResponse,
 } from '../types/transaction';
 import AdminManagement from '../components/AdminManagement';
+import SettingsMenu from './settingMenu';
 import {
     createAccount,
     getAccountById,
@@ -14,6 +16,7 @@ import {
     getMyAccounts,
     updateAccountStatus,
 } from '../services/accountService';
+import { getBranches } from '../services/branchService';
 import {
     createInternalTransfer,
     getTransactionDetails,
@@ -21,9 +24,20 @@ import {
     reverseTransaction,
     TransactionRequestError,
 } from '../services/transactionService';
+import ProfilePage from './ProfilePage';
+import SecurityPage from './SecurityPage';
 import './Dashboard.css';
 
 const TRANSACTION_PAGE_SIZE = 20;
+
+type DashboardTab =
+    | 'dashboard'
+    | 'accounts'
+    | 'transfer'
+    | 'transactions'
+    | 'tenant-management'
+    | 'profile'
+    | 'security';
 
 interface DashboardProps {
     currentUser: AuthenticatedUser;
@@ -44,12 +58,36 @@ function formatBalance(balance: string): string {
     }).format(value);
 }
 
+function formatTransactionReference(id: number): string {
+    return `REF-${String(id).padStart(4, '0')}`;
+}
+
+function resolveBranchName(
+    branchId: number | null,
+    branches: BranchResponse[],
+): string {
+    if (branchId === null || branchId === undefined) {
+        return 'Not assigned';
+    }
+    return (
+        branches.find((branch) => branch.id === branchId)?.name ??
+        `Branch ${branchId}`
+    );
+}
+
 function Dashboard({
     currentUser,
     logoutError,
     onLogout,
 }: DashboardProps) {
+    const [activeTab, setActiveTab] = useState<DashboardTab>('dashboard');
+    const [isSettingsOpen, setIsSettingsOpen] = useState(false);
+    const [displayName, setDisplayName] = useState(currentUser.name);
+    const [displayEmail, setDisplayEmail] = useState(currentUser.email);
+    const settingsTriggerRef = useRef<HTMLAnchorElement>(null);
     const [accounts, setAccounts] = useState<AccountResponse[]>([]);
+    const [myAccounts, setMyAccounts] = useState<AccountResponse[]>([]);
+    const [branches, setBranches] = useState<BranchResponse[]>([]);
     const [isLoading, setIsLoading] = useState(true);
     const [loadError, setLoadError] = useState('');
     const [isLoggingOut, setIsLoggingOut] = useState(false);
@@ -59,6 +97,9 @@ function Dashboard({
     const [transactionError, setTransactionError] = useState('');
     const [isLoadingTransactions, setIsLoadingTransactions] = useState(true);
     const [sourceAccountId, setSourceAccountId] = useState('');
+    const [isSourceAccountOpen, setIsSourceAccountOpen] = useState(false);
+    const sourceAccountDropdownRef = useRef<HTMLDivElement>(null);
+    const sourceAccountTriggerRef = useRef<HTMLButtonElement>(null);
     const [recipientAccountNumber, setRecipientAccountNumber] = useState('');
     const [transferAmount, setTransferAmount] = useState('');
     const [isTransferring, setIsTransferring] = useState(false);
@@ -69,10 +110,15 @@ function Dashboard({
     const [isLoadingDetails, setIsLoadingDetails] = useState(false);
     const [detailsError, setDetailsError] = useState('');
     const [updatingAccountId, setUpdatingAccountId] = useState<number | null>(null);
+    const [freezeConfirmationAccount, setFreezeConfirmationAccount] =
+        useState<AccountResponse | null>(null);
     const [accountActionError, setAccountActionError] = useState('');
     const [accountActionNotice, setAccountActionNotice] = useState('');
     const [adminAuditRefreshKey, setAdminAuditRefreshKey] = useState(0);
     const [newAccountType, setNewAccountType] = useState<AccountType>('savings');
+    const [isAccountTypeOpen, setIsAccountTypeOpen] = useState(false);
+    const accountTypeDropdownRef = useRef<HTMLDivElement>(null);
+    const accountTypeTriggerRef = useRef<HTMLButtonElement>(null);
     const [isCreatingAccount, setIsCreatingAccount] = useState(false);
     const [accountCreateError, setAccountCreateError] = useState('');
     const [accountCreateNotice, setAccountCreateNotice] = useState('');
@@ -82,10 +128,104 @@ function Dashboard({
     const [isReversing, setIsReversing] = useState(false);
     const [reversalError, setReversalError] = useState('');
     const [reversalNotice, setReversalNotice] = useState('');
+
+    const [darkMode, setDarkMode] = useState<boolean>(() => {
+        return localStorage.getItem('orvian_dark_mode') === 'true';
+    });
+
     const transferAttempt = useRef<{
         fingerprint: string;
         key: string;
     } | null>(null);
+
+    useEffect(() => {
+        document.body.classList.toggle('dark-mode', darkMode);
+        localStorage.setItem('orvian_dark_mode', String(darkMode));
+    }, [darkMode]);
+
+    useEffect(() => {
+        if (!accountCreateNotice) {
+            return;
+        }
+
+        const timeoutId = window.setTimeout(() => {
+            setAccountCreateNotice('');
+        }, 4000);
+
+        return () => window.clearTimeout(timeoutId);
+    }, [accountCreateNotice]);
+
+    useEffect(() => {
+        if (!accountActionNotice) {
+            return;
+        }
+
+        const timeoutId = window.setTimeout(() => {
+            setAccountActionNotice('');
+        }, 4000);
+
+        return () => window.clearTimeout(timeoutId);
+    }, [accountActionNotice]);
+
+    useEffect(() => {
+        if (!transferMessage) {
+            return;
+        }
+
+        const timeoutId = window.setTimeout(() => {
+            setTransferMessage('');
+        }, 4000);
+
+        return () => window.clearTimeout(timeoutId);
+    }, [transferMessage]);
+
+    useEffect(() => {
+        if (!reversalNotice) {
+            return;
+        }
+
+        const timeoutId = window.setTimeout(() => {
+            setReversalNotice('');
+        }, 4000);
+
+        return () => window.clearTimeout(timeoutId);
+    }, [reversalNotice]);
+
+    useEffect(() => {
+        if (!isAccountTypeOpen) {
+            return;
+        }
+
+        function handlePointerDown(event: PointerEvent) {
+            if (
+                event.target instanceof Node &&
+                !accountTypeDropdownRef.current?.contains(event.target)
+            ) {
+                setIsAccountTypeOpen(false);
+            }
+        }
+
+        document.addEventListener('pointerdown', handlePointerDown);
+        return () => document.removeEventListener('pointerdown', handlePointerDown);
+    }, [isAccountTypeOpen]);
+
+    useEffect(() => {
+        if (!isSourceAccountOpen) {
+            return;
+        }
+
+        function handlePointerDown(event: PointerEvent) {
+            if (
+                event.target instanceof Node &&
+                !sourceAccountDropdownRef.current?.contains(event.target)
+            ) {
+                setIsSourceAccountOpen(false);
+            }
+        }
+
+        document.addEventListener('pointerdown', handlePointerDown);
+        return () => document.removeEventListener('pointerdown', handlePointerDown);
+    }, [isSourceAccountOpen]);
 
     const loadAccounts = useCallback(async () => {
         setIsLoading(true);
@@ -105,6 +245,15 @@ function Dashboard({
             setIsLoading(false);
         }
     }, [currentUser.role]);
+
+    const loadMyAccounts = useCallback(async () => {
+        try {
+            const result = await getMyAccounts();
+            setMyAccounts(result);
+        } catch {
+            setMyAccounts([]);
+        }
+    }, []);
 
     const loadTransactions = useCallback(async (page = 0) => {
         setIsLoadingTransactions(true);
@@ -131,8 +280,26 @@ function Dashboard({
 
     useEffect(() => {
         void loadAccounts();
+        void loadMyAccounts();
         void loadTransactions(0);
-    }, [loadAccounts, loadTransactions]);
+    }, [loadAccounts, loadMyAccounts, loadTransactions]);
+
+    useEffect(() => {
+        getBranches()
+            .then(setBranches)
+            .catch(() => setBranches([]));
+    }, []);
+
+    function toggleDarkMode() {
+        setDarkMode((prev) => !prev);
+    }
+
+    const closeSettings = useCallback(() => setIsSettingsOpen(false), []);
+
+    function openSettingsPage(page: 'profile' | 'security') {
+        setActiveTab(page);
+        setIsSettingsOpen(false);
+    }
 
     function getIdempotencyKey(request: InternalTransferRequest): string {
         const fingerprint = [
@@ -171,12 +338,10 @@ function Dashboard({
                 getIdempotencyKey(request),
             );
             transferAttempt.current = null;
-            setTransferMessage(
-                `Transfer completed. Reference: ${transaction.id}`
-            );
+            setTransferMessage(`Transfer completed. Reference: ${formatTransactionReference(transaction.id)}`);
             setRecipientAccountNumber('');
             setTransferAmount('');
-            await Promise.all([loadAccounts(), loadTransactions(0)]);
+            await Promise.all([loadAccounts(), loadMyAccounts(), loadTransactions(0)]);
         } catch (error) {
             if (
                 error instanceof TransactionRequestError &&
@@ -226,7 +391,7 @@ function Dashboard({
         }
 
         const confirmed = window.confirm(
-            `Reverse transfer ${selectedTransaction.id} for ${formatBalance(selectedTransaction.amount)}? This creates a compensating transaction.`,
+            `Reverse transfer ${formatTransactionReference(selectedTransaction.id)} for ${formatBalance(selectedTransaction.amount)}? This creates a compensating transaction.`,
         );
         if (!confirmed) {
             return;
@@ -240,8 +405,8 @@ function Dashboard({
             setSelectedTransaction((current) =>
                 current === null ? current : { ...current, status: 'reversed' }
             );
-            setReversalNotice(`Reversal completed. Reference: ${reversal.id}`);
-            await Promise.all([loadAccounts(), loadTransactions(0)]);
+            setReversalNotice(`Reversal completed. Reference: ${formatTransactionReference(reversal.id)}`);
+            await Promise.all([loadAccounts(), loadMyAccounts(), loadTransactions(0)]);
         } catch (error) {
             setReversalError(
                 error instanceof Error
@@ -295,6 +460,7 @@ function Dashboard({
                 account_type: newAccountType,
             });
             setAccounts((previous) => [account, ...previous]);
+            setMyAccounts((previous) => [account, ...previous]);
             setAccountCreateNotice('Your new account is ready.');
         } catch (error) {
             setAccountCreateError(
@@ -342,373 +508,830 @@ function Dashboard({
     const frozenAccounts = accounts.filter(
         (account) => account.is_frozen,
     ).length;
+    const activeAccountCount = accounts.filter(
+        (account) => !account.is_frozen,
+    ).length;
     const isAdmin = currentUser.role === 'admin';
+    const userInitial = (displayName || displayEmail || '?')
+        .trim()
+        .charAt(0)
+        .toUpperCase();
+    const activeAccounts = myAccounts.filter((account) => !account.is_frozen);
+    const primaryAccount = accounts.find((account) => !account.is_frozen);
+    const selectedSourceAccount = activeAccounts.find(
+        (account) => String(account.id) === sourceAccountId,
+    );
 
     return (
         <div className="bank-dashboard">
-            <header className="dashboard-header">
-                <a className="dashboard-brand" href="/" aria-label="Orvian Bank home">
-                    <span className="dashboard-brand-icon">O</span>
+            {/* ============ LEFT SIDEBAR ============ */}
+            <aside className="dashboard-sidebar">
+                <a className="dashboard-sidebar-brand" href="/" aria-label="Orvian Bank home">
+                    <span className="dashboard-sidebar-brand-icon">O</span>
                     <span>ORVIAN BANK</span>
                 </a>
-                <div className="dashboard-user">
-                    <div className="dashboard-user-copy">
-                        <strong>{currentUser.name}</strong>
-                        <span>{isAdmin ? 'Tenant administrator' : 'Personal banking'}</span>
-                    </div>
+
+                <nav className="dashboard-sidebar-nav" aria-label="Primary">
+                    <a
+                        href="#dashboard"
+                        className={activeTab === 'dashboard' ? 'is-active' : ''}
+                        onClick={(e) => { e.preventDefault(); setActiveTab('dashboard'); }}
+                    >
+                        <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true">
+                            <rect x="3" y="3" width="7" height="9" rx="1.5" />
+                            <rect x="14" y="3" width="7" height="5" rx="1.5" />
+                            <rect x="14" y="12" width="7" height="9" rx="1.5" />
+                            <rect x="3" y="16" width="7" height="5" rx="1.5" />
+                        </svg>
+                        <span>Dashboard</span>
+                    </a>
+                    <a
+                        href="#accounts"
+                        className={activeTab === 'accounts' ? 'is-active' : ''}
+                        onClick={(e) => { e.preventDefault(); setActiveTab('accounts'); }}
+                    >
+                        <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true">
+                            <rect x="2.5" y="6" width="19" height="13" rx="2.5" />
+                            <path d="M2.5 10h19" />
+                            <path d="M6.5 15h4" />
+                        </svg>
+                        <span>Accounts</span>
+                    </a>
+                    <a
+                        href="#transfer"
+                        className={activeTab === 'transfer' ? 'is-active' : ''}
+                        onClick={(e) => { e.preventDefault(); setActiveTab('transfer'); }}
+                    >
+                        <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true">
+                            <path d="M4 7h15" />
+                            <path d="M15 3l4 4-4 4" />
+                            <path d="M20 17H5" />
+                            <path d="M9 13l-4 4 4 4" />
+                        </svg>
+                        <span>Transfer</span>
+                    </a>
+                    <a
+                        href="#transactions"
+                        className={activeTab === 'transactions' ? 'is-active' : ''}
+                        onClick={(e) => { e.preventDefault(); setActiveTab('transactions'); }}
+                    >
+                        <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true">
+                            <path d="M4 6h16" />
+                            <path d="M4 12h16" />
+                            <path d="M4 18h10" />
+                        </svg>
+                        <span>Transactions</span>
+                    </a>
+                    {isAdmin && (
+                        <a
+                            href="#tenant-management"
+                            className={activeTab === 'tenant-management' ? 'is-active' : ''}
+                            onClick={(e) => {
+                                e.preventDefault();
+                                setActiveTab('tenant-management');
+                            }}
+                        >
+                            <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true">
+                                <path d="M3 21h18M5 21V7l7-4 7 4v14M9 21v-6h6v6" />
+                                <path d="M9 9h.01M15 9h.01M9 12h.01M15 12h.01" />
+                            </svg>
+                            <span>Tenant Management</span>
+                        </a>
+                    )}
+                </nav>
+
+                {/* Bottom Sidebar Controls (Settings + Logout) */}
+                <div className="dashboard-sidebar-bottom">
+                    {isSettingsOpen && (
+                        <SettingsMenu
+                            darkMode={darkMode}
+                            triggerRef={settingsTriggerRef}
+                            onClose={closeSettings}
+                            onOpenProfile={() => openSettingsPage('profile')}
+                            onOpenSecurity={() => openSettingsPage('security')}
+                            onToggleDarkMode={toggleDarkMode}
+                        />
+                    )}
+                    <a
+                        ref={settingsTriggerRef}
+                        href="#settings"
+                        className={
+                            isSettingsOpen || activeTab === 'profile' || activeTab === 'security'
+                                ? 'is-active'
+                                : ''
+                        }
+                        aria-haspopup="menu"
+                        aria-expanded={isSettingsOpen}
+                        onClick={(e) => { e.preventDefault(); setIsSettingsOpen((open) => !open); }}
+                    >
+                        <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true">
+                            <circle cx="12" cy="12" r="3" />
+                            <path d="M19.4 15a1.7 1.7 0 00.3 1.9l.1.1a2 2 0 11-2.8 2.8l-.1-.1a1.7 1.7 0 00-1.9-.3 1.7 1.7 0 00-1 1.5V21a2 2 0 11-4 0v-.1a1.7 1.7 0 00-1.1-1.5 1.7 1.7 0 00-1.9.3l-.1.1a2 2 0 11-2.8-2.8l.1-.1a1.7 1.7 0 00.3-1.9 1.7 1.7 0 00-1.5-1H3a2 2 0 110-4h.1a1.7 1.7 0 001.5-1.1 1.7 1.7 0 00-.3-1.9l-.1-.1a2 2 0 112.8-2.8l.1.1a1.7 1.7 0 001.9.3H9a1.7 1.7 0 001-1.5V3a2 2 0 114 0v.1a1.7 1.7 0 001 1.5 1.7 1.7 0 001.9-.3l.1-.1a2 2 0 112.8 2.8l-.1.1a1.7 1.7 0 00-.3 1.9V9a1.7 1.7 0 001.5 1H21a2 2 0 110 4h-.1a1.7 1.7 0 00-1.5 1z" />
+                        </svg>
+                        <span>Settings</span>
+                    </a>
                     <button
                         type="button"
-                        className="dashboard-logout"
+                        className="sidebar-logout-button"
                         onClick={handleLogout}
                         disabled={isLoggingOut}
                     >
-                        {isLoggingOut ? 'Signing out...' : 'Sign out'}
+                        <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true">
+                            <path d="M9 21H5a2 2 0 01-2-2V5a2 2 0 012-2h4" />
+                            <polyline points="16 17 21 12 16 7" />
+                            <line x1="21" y1="12" x2="9" y2="12" />
+                        </svg>
+                        <span>{isLoggingOut ? 'Signing out...' : 'Log out'}</span>
                     </button>
                 </div>
-            </header>
+            </aside>
 
-            <main className="dashboard-main">
-                <section className="dashboard-welcome">
-                    <div>
-                        <p className="dashboard-eyebrow">
-                            {isAdmin ? 'ADMIN OVERVIEW' : 'YOUR BANKING'}
-                        </p>
-                        <h1>{isAdmin ? 'Tenant accounts' : `Welcome, ${currentUser.name}`}</h1>
-                        <p>
-                            {isAdmin
-                                ? 'Review account balances and account status across your tenant.'
-                                : 'A clear view of your accounts and balances.'}
-                        </p>
+            {/* ============ RIGHT CONTENT ============ */}
+            <div className="dashboard-content">
+                <header className="dashboard-header">
+                    <div className="dashboard-header-greeting">
+                        <h1>
+                            {isAdmin ? 'Tenant overview' : (
+                                <>Hi, <span className="dashboard-capitalize">{displayName}</span></>
+                            )}
+                        </h1>
+                        <span>
+                            {new Date().toLocaleDateString('en-PK', {
+                                weekday: 'long',
+                                day: 'numeric',
+                                month: 'long',
+                                year: 'numeric',
+                            })}
+                        </span>
                     </div>
-                    <button
-                        type="button"
-                        className="dashboard-refresh"
-                        onClick={() => {
-                            void loadAccounts();
-                            void loadTransactions(transactionPage);
-                        }}
-                        disabled={isLoading}
-                    >
-                        Refresh
-                    </button>
-                </section>
-
-                {logoutError && (
-                    <p className="dashboard-alert" role="alert">{logoutError}</p>
-                )}
-                {loadError && (
-                    <p className="dashboard-alert" role="alert">{loadError}</p>
-                )}
-                {accountActionError && (
-                    <p className="dashboard-alert" role="alert">{accountActionError}</p>
-                )}
-                {accountActionNotice && (
-                    <p className="dashboard-success" role="status">{accountActionNotice}</p>
-                )}
-
-                <section className="dashboard-summary" aria-label="Account summary">
-                    <article className="dashboard-summary-card dashboard-balance-card">
-                        <span>{isAdmin ? 'TENANT ACCOUNT BALANCE' : 'TOTAL BALANCE'}</span>
-                        <strong>{formatBalance(totalBalance.toFixed(2))}</strong>
-                        <small>Across {accounts.length} {accounts.length === 1 ? 'account' : 'accounts'}</small>
-                    </article>
-                    <article className="dashboard-summary-card">
-                        <span>{isAdmin ? 'TENANT ACCOUNTS' : 'YOUR ACCOUNTS'}</span>
-                        <strong>{isLoading ? '—' : accounts.length}</strong>
-                        <small>{isAdmin ? 'Across all tenant branches' : 'Linked to your profile'}</small>
-                    </article>
-                    <article className="dashboard-summary-card">
-                        <span>FROZEN ACCOUNTS</span>
-                        <strong>{isLoading ? '—' : frozenAccounts}</strong>
-                        <small>{isAdmin ? 'Accounts requiring review' : 'Contact support if you need help'}</small>
-                    </article>
-                </section>
-
-                <section className="dashboard-profile" aria-labelledby="profile-title">
-                    <div className="dashboard-section-heading">
-                        <div>
-                            <h2 id="profile-title">Your profile</h2>
-                            <p>Account identity and access details.</p>
+                    <div className="dashboard-user">
+                        <div className="dashboard-user-avatar" aria-hidden="true">
+                            {userInitial}
+                        </div>
+                        <div className="dashboard-user-copy">
+                            <strong className="dashboard-capitalize">{displayName}</strong>
+                            <span>{isAdmin ? 'Tenant administrator' : 'Personal banking'}</span>
                         </div>
                     </div>
-                    <dl className="dashboard-profile-details">
-                        <div><dt>Name</dt><dd>{currentUser.name}</dd></div>
-                        <div><dt>Email</dt><dd>{currentUser.email}</dd></div>
-                        <div><dt>Access</dt><dd>{isAdmin ? 'Tenant administrator' : 'Personal banking'}</dd></div>
-                        <div><dt>Tenant</dt><dd>{currentUser.tenant_id ?? 'Not assigned'}</dd></div>
-                        <div><dt>Branch</dt><dd>{currentUser.branch_id ?? 'Not assigned'}</dd></div>
-                    </dl>
-                </section>
+                </header>
 
-                {!isAdmin && (
-                    <section className="dashboard-transfer">
-                        <div className="dashboard-section-heading">
-                            <div>
-                                <h2>Internal transfer</h2>
-                                <p>Transfer to another ORVIAN account in your tenant. No transfer fee.</p>
-                            </div>
-                        </div>
-                        {transferMessage && (
-                            <p className="dashboard-success" role="status">{transferMessage}</p>
-                        )}
-                        {transferError && (
-                            <p className="dashboard-alert" role="alert">{transferError}</p>
-                        )}
-                        <form className="dashboard-transfer-form" onSubmit={handleTransfer}>
-                            <label>
-                                From account
-                                <select
-                                    value={sourceAccountId}
-                                    onChange={(event) => setSourceAccountId(event.target.value)}
-                                    required
-                                    disabled={isTransferring || isLoading}
-                                >
-                                    <option value="">Select an account</option>
-                                    {accounts
-                                        .filter((account) => !account.is_frozen)
-                                        .map((account) => (
-                                            <option key={account.id} value={account.id}>
-                                                {account.account_type} •••• {account.account_number.slice(-4)} — {formatBalance(account.balance)}
-                                            </option>
-                                        ))}
-                                </select>
-                            </label>
-                            <label>
-                                Recipient account number
-                                <input
-                                    type="text"
-                                    inputMode="numeric"
-                                    autoComplete="off"
-                                    maxLength={14}
-                                    placeholder="12-digit account number"
-                                    value={recipientAccountNumber}
-                                    onChange={(event) =>
-                                        setRecipientAccountNumber(
-                                            event.target.value.replace(/[^\d ]/g, ''),
-                                        )
-                                    }
-                                    required
-                                    disabled={isTransferring}
-                                />
-                            </label>
-                            <label>
-                                Amount (PKR)
-                                <input
-                                    type="number"
-                                    min="0.01"
-                                    max="500000.00"
-                                    step="0.01"
-                                    placeholder="0.00"
-                                    value={transferAmount}
-                                    onChange={(event) => setTransferAmount(event.target.value)}
-                                    required
-                                    disabled={isTransferring}
-                                />
-                            </label>
-                            <button
-                                type="submit"
-                                disabled={
-                                    isTransferring ||
-                                    isLoading ||
-                                    accounts.every((account) => account.is_frozen)
-                                }
-                            >
-                                {isTransferring ? 'Processing transfer...' : 'Send transfer'}
-                            </button>
-                        </form>
-                        <p className="dashboard-transfer-note">
-                            No transfer fee. Limits: PKR 500,000 per transfer, PKR 500,000 total and 20 successful transfers per day. Available balance is checked by the bank.
-                        </p>
-                    </section>
-                )}
-
-                <section className="dashboard-transactions">
-                    <div className="dashboard-section-heading">
-                        <div>
-                            <h2>{isAdmin ? 'Tenant transactions' : 'Recent transactions'}</h2>
-                            <p>{isAdmin ? 'Latest activity across your tenant.' : 'Latest activity involving your accounts.'}</p>
-                        </div>
-                    </div>
-                    {transactionError && (
-                        <p className="dashboard-alert" role="alert">{transactionError}</p>
-                    )}
-                    {isLoadingTransactions ? (
-                        <p className="dashboard-empty">Loading transactions...</p>
-                    ) : transactionError ? (
-                        <p className="dashboard-empty">Transactions could not be loaded. Refresh to try again.</p>
-                    ) : transactions.length === 0 ? (
-                        <p className="dashboard-empty">No transactions yet.</p>
-                    ) : (
-                        <div className="dashboard-transaction-list">
-                            {transactions.map((transaction) => (
-                                <article className="dashboard-transaction-row" key={transaction.id}>
-                                    <div className="dashboard-transaction-icon">
-                                        {transaction.transaction_type === 'reversal' ? '↶' : '↗'}
-                                    </div>
-                                    <div className="dashboard-transaction-copy">
-                                        <strong>{transaction.transaction_type.replaceAll('_', ' ')}</strong>
-                                        <span>
-                                            {new Date(transaction.created_at).toLocaleString()} · Ref {transaction.id}
-                                        </span>
-                                    </div>
-                                    <span className={`dashboard-transaction-status status-${transaction.status}`}>
-                                        {transaction.status}
-                                    </span>
-                                    <strong className="dashboard-transaction-amount">
-                                        {formatBalance(transaction.amount)}
-                                    </strong>
-                                    <button
-                                        type="button"
-                                        className="dashboard-detail-button"
-                                        onClick={() => void handleViewTransaction(transaction.id)}
-                                    >
-                                        Details
-                                    </button>
-                                </article>
-                            ))}
-                        </div>
-                    )}
-                    {!isLoadingTransactions && !transactionError && (
-                        <nav className="dashboard-pagination" aria-label="Transaction pages">
-                            <button
-                                type="button"
-                                onClick={() => void loadTransactions(transactionPage - 1)}
-                                disabled={transactionPage === 0}
-                            >
-                                Previous
-                            </button>
-                            <span>Page {transactionPage + 1}</span>
-                            <button
-                                type="button"
-                                onClick={() => void loadTransactions(transactionPage + 1)}
-                                disabled={!hasMoreTransactions}
-                            >
-                                Next
-                            </button>
-                        </nav>
-                    )}
-                </section>
-
-                <section className="dashboard-accounts">
-                    <div className="dashboard-section-heading">
-                        <div>
-                            <h2>{isAdmin ? 'Tenant accounts' : 'Your accounts'}</h2>
-                            <p>
-                                {isAdmin
-                                    ? 'Account status and balances are limited to your tenant.'
-                                    : 'Account balances and status, updated from your banking profile.'}
-                            </p>
-                        </div>
-                        {!isAdmin && (
-                            <form
-                                className="dashboard-create-account"
-                                onSubmit={handleCreateAccount}
-                            >
-                                <label>
-                                    <span className="visually-hidden">New account type</span>
-                                    <select
-                                        value={newAccountType}
-                                        onChange={(event) => {
-                                            const value = event.target.value;
-                                            if (value === 'savings' || value === 'current') {
-                                                setNewAccountType(value);
-                                            }
-                                        }}
-                                        disabled={isCreatingAccount}
-                                    >
-                                        <option value="savings">Savings</option>
-                                        <option value="current">Current</option>
-                                    </select>
-                                </label>
-                                <button type="submit" disabled={isCreatingAccount}>
-                                    {isCreatingAccount ? 'Opening...' : 'Open account'}
-                                </button>
-                            </form>
-                        )}
-                    </div>
-
-                    {accountCreateError && (
-                        <p className="dashboard-alert" role="alert">{accountCreateError}</p>
-                    )}
-                    {accountCreateNotice && (
-                        <p className="dashboard-success" role="status">{accountCreateNotice}</p>
-                    )}
-
-                    {isLoading ? (
-                        <p className="dashboard-empty">Loading accounts...</p>
-                    ) : loadError ? (
-                        <p className="dashboard-empty">
-                            Accounts could not be loaded. Refresh to try again.
-                        </p>
-                    ) : accounts.length === 0 ? (
-                        <p className="dashboard-empty">
-                            {isAdmin
-                                ? 'No accounts are available in this tenant yet.'
-                                : 'You do not have an account yet.'}
-                        </p>
-                    ) : (
-                        <div className="dashboard-account-grid">
-                            {accounts.map((account) => (
-                                <article className="dashboard-account-card" key={account.id}>
-                                    <div className="dashboard-account-top">
-                                        <span className="dashboard-account-icon">O</span>
-                                        <span className={`dashboard-status ${account.is_frozen ? 'is-frozen' : ''}`}>
-                                            {account.is_frozen ? 'Frozen' : 'Active'}
-                                        </span>
-                                    </div>
-                                    <p className="dashboard-account-type">
-                                        {account.account_type} account
+                <main className="dashboard-main" id="top">
+                    {/* Dashboard tab */}
+                    {activeTab === 'dashboard' && (
+                        <>
+                            <section className="dashboard-welcome">
+                                <div>
+                                    <p className="dashboard-eyebrow">
+                                        {isAdmin ? 'ADMIN OVERVIEW' : 'YOUR BANKING'}
                                     </p>
-                                    <strong className="dashboard-account-balance">
-                                        {formatBalance(account.balance)}
-                                    </strong>
-                                    <div className="dashboard-account-details">
-                                        <span>Account ending</span>
-                                        <strong>•••• {account.account_number.slice(-4)}</strong>
+                                    <h1>
+                                        {isAdmin ? 'Tenant accounts' : (
+                                            <>Welcome, <span className="dashboard-capitalize">{displayName}</span></>
+                                        )}
+                                    </h1>
+                                    <p>
+                                        {isAdmin
+                                            ? 'Review account balances and account status across your tenant.'
+                                            : 'A clear view of your accounts and balances.'}
+                                    </p>
+                                </div>
+                                <button
+                                    type="button"
+                                    className="dashboard-refresh"
+                                    onClick={() => {
+                                        void loadAccounts();
+                                        void loadMyAccounts();
+                                        void loadTransactions(transactionPage);
+                                    }}
+                                    disabled={isLoading}
+                                >
+                                    <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true">
+                                        <path d="M20 11a8 8 0 0 0-14.9-4M4 4v4h4M4 13a8 8 0 0 0 14.9 4M20 20v-4h-4" />
+                                    </svg>
+                                    Refresh
+                                </button>
+                            </section>
+
+                            <section className="dashboard-summary" aria-label="Account summary">
+                                <article className="dashboard-summary-card dashboard-balance-card">
+                                    <div className="dashboard-summary-icon" aria-hidden="true">
+                                        <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.8" strokeLinecap="round" strokeLinejoin="round">
+                                            <rect x="3" y="5" width="18" height="14" rx="2" />
+                                            <path d="M3 10h18M7 15h3" />
+                                        </svg>
                                     </div>
-                                    <div className="dashboard-account-actions">
+                                    <span>{isAdmin ? 'TENANT BALANCE' : 'TOTAL BALANCE'}</span>
+                                    <strong>{formatBalance(totalBalance.toFixed(2))}</strong>
+                                    <small>Across {accounts.length} {accounts.length === 1 ? 'account' : 'accounts'}</small>
+                                </article>
+                                <article className="dashboard-summary-card">
+                                    <div className="dashboard-summary-icon" aria-hidden="true">
+                                        <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.8" strokeLinecap="round" strokeLinejoin="round">
+                                            <path d="M3 21h18M5 21V7l7-4 7 4v14M9 21v-6h6v6" />
+                                            <path d="M9 9h.01M15 9h.01" />
+                                        </svg>
+                                    </div>
+                                    <span>ACTIVE ACCOUNTS</span>
+                                    <strong>{isLoading ? '—' : activeAccountCount}</strong>
+                                    <small>{isAdmin ? 'Across your tenant' : 'Linked to your profile'}</small>
+                                </article>
+                                <article className="dashboard-summary-card">
+                                    <div className="dashboard-summary-icon" aria-hidden="true">
+                                        <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.8" strokeLinecap="round" strokeLinejoin="round">
+                                            <path d="M12 3 20 6v6c0 4.5-3.1 7.7-8 9-4.9-1.3-8-4.5-8-9V6l8-3z" />
+                                            <path d="M12 8v5M12 16h.01" />
+                                        </svg>
+                                    </div>
+                                    <span>FROZEN ACCOUNTS</span>
+                                    <strong>{isLoading ? '—' : frozenAccounts}</strong>
+                                    <small>{isAdmin ? 'Accounts requiring review' : 'Contact support if you need help'}</small>
+                                </article>
+                            </section>
+
+                            <section className="dashboard-overview-grid">
+                                <div className="dashboard-overview-panel dashboard-recent-activity">
+                                    <div className="dashboard-overview-heading">
+                                        <div>
+                                            <h2>Recent activity</h2>
+                                            <p>Your latest account transactions.</p>
+                                        </div>
                                         <button
                                             type="button"
-                                            className="dashboard-detail-button"
-                                            onClick={() => void handleViewAccount(account.id)}
+                                            className="dashboard-view-all"
+                                            onClick={() => setActiveTab('transactions')}
                                         >
-                                            Account details
+                                            View all <span aria-hidden="true">→</span>
                                         </button>
                                     </div>
-                                    {isAdmin && (
-                                        <div className="dashboard-account-details">
-                                            <span>Customer ID</span>
-                                            <strong>{account.user_id}</strong>
+                                    {isLoadingTransactions ? (
+                                        <p className="dashboard-empty">Loading recent activity...</p>
+                                    ) : transactionError ? (
+                                        <p className="dashboard-empty">Recent activity is unavailable.</p>
+                                    ) : transactions.length === 0 ? (
+                                        <p className="dashboard-empty">No transactions yet.</p>
+                                    ) : (
+                                        <div className="dashboard-activity-table-wrap">
+                                            <table className="dashboard-activity-table">
+                                                <thead>
+                                                    <tr>
+                                                        <th>Activity</th>
+                                                        <th>Reference</th>
+                                                        <th>Amount</th>
+                                                        <th>Status</th>
+                                                    </tr>
+                                                </thead>
+                                                <tbody>
+                                                    {transactions.slice(0, 5).map((transaction) => (
+                                                        <tr key={transaction.id}>
+                                                            <td>
+                                                                <strong>{transaction.transaction_type.replaceAll('_', ' ')}</strong>
+                                                                <small>{new Date(transaction.created_at).toLocaleDateString()}</small>
+                                                            </td>
+                                                            <td>{formatTransactionReference(transaction.id)}</td>
+                                                            <td>{formatBalance(transaction.amount)}</td>
+                                                            <td>
+                                                                <span className={`dashboard-transaction-status status-${transaction.status}`}>
+                                                                    {transaction.status}
+                                                                </span>
+                                                            </td>
+                                                        </tr>
+                                                    ))}
+                                                </tbody>
+                                            </table>
                                         </div>
                                     )}
-                                    {isAdmin && (
-                                        <div className="dashboard-account-actions">
+                                </div>
+
+                                <aside className="dashboard-overview-panel dashboard-quick-actions">
+                                    <h2>Quick actions</h2>
+                                    <div className="dashboard-primary-card">
+                                        <span>{isAdmin ? 'TENANT ACCOUNT' : 'PRIMARY ACCOUNT'}</span>
+                                        {primaryAccount ? (
+                                            <>
+                                                <strong>{formatBalance(primaryAccount.balance)}</strong>
+                                                <small>
+                                                    {primaryAccount.account_type} · •••• {primaryAccount.account_number.slice(-4)}
+                                                </small>
+                                            </>
+                                        ) : (
+                                            <p>No active account available.</p>
+                                        )}
+                                    </div>
+                                    <div className="dashboard-quick-action-buttons">
+                                        <button
+                                            type="button"
+                                            className="dashboard-quick-action-primary"
+                                            onClick={() => setActiveTab('transfer')}
+                                        >
+                                            Send Money
+                                        </button>
+                                        <button
+                                            type="button"
+                                            className="dashboard-quick-action-secondary"
+                                            onClick={() => setActiveTab('accounts')}
+                                        >
+                                            {isAdmin ? 'Manage Accounts' : 'Open New Account'}
+                                        </button>
+                                        {isAdmin && (
+                                            <button
+                                                type="button"
+                                                className="dashboard-quick-action-secondary"
+                                                onClick={() => setActiveTab('tenant-management')}
+                                            >
+                                                Tenant Management
+                                            </button>
+                                        )}
+                                    </div>
+                                </aside>
+                            </section>
+                        </>
+                    )}
+
+                    {logoutError && (
+                        <p className="dashboard-alert" role="alert">{logoutError}</p>
+                    )}
+                    {loadError && (
+                        <p className="dashboard-alert" role="alert">{loadError}</p>
+                    )}
+                    {accountActionError && (
+                        <p className="dashboard-alert" role="alert">{accountActionError}</p>
+                    )}
+                    {accountActionNotice && (
+                        <div className="dashboard-success dashboard-toast dashboard-action-notice" role="status">
+                            <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true">
+                                <path d="M20 6 9 17l-5-5" />
+                                <circle cx="12" cy="12" r="10" />
+                            </svg>
+                            <span>{accountActionNotice}</span>
+                        </div>
+                    )}
+
+                    {/* Profile page */}
+                    {activeTab === 'profile' && (
+                        <ProfilePage
+                            name={displayName}
+                            email={displayEmail}
+                            accessLabel={isAdmin ? 'Tenant administrator' : 'Personal banking'}
+                            tenantId={currentUser.tenant_id}
+                            branchName={resolveBranchName(currentUser.branch_id, branches)}
+                            onOpenSecurity={() => setActiveTab('security')}
+                        />
+                    )}
+
+                    {/* Security page */}
+                    {activeTab === 'security' && (
+                        <SecurityPage
+                            currentName={displayName}
+                            currentEmail={displayEmail}
+                            onNameUpdated={setDisplayName}
+                            onEmailUpdated={setDisplayEmail}
+                            onBackToProfile={() => setActiveTab('profile')}
+                        />
+                    )}
+
+                    {/* Transfer tab */}
+                    {activeTab === 'transfer' && (
+                        <section className="dashboard-transfer" id="transfer">
+                            <div className="dashboard-section-heading">
+                                <div>
+                                    <h2>Quick transfer</h2>
+                                    <p>Transfer from your own ORVIAN account to another account in your tenant. No transfer fee.</p>
+                                </div>
+                            </div>
+                            {transferMessage && (
+                                <div className="dashboard-success transfer-success-toast" role="status">
+                                    <span>{transferMessage}</span>
+                                    <button
+                                        type="button"
+                                        className="transfer-success-dismiss"
+                                        aria-label="Dismiss transfer confirmation"
+                                        onClick={() => setTransferMessage('')}
+                                    >
+                                        ×
+                                    </button>
+                                </div>
+                            )}
+                            {transferError && (
+                                <p className="dashboard-alert" role="alert">{transferError}</p>
+                            )}
+                            {activeAccounts.length === 0 ? (
+                                <p className="dashboard-empty">
+                                    You need at least one active personal bank account to make a transfer.
+                                    {isAdmin ? ' Open a personal account from the Accounts tab first.' : ''}
+                                </p>
+                            ) : (
+                                <form className="dashboard-transfer-form" onSubmit={handleTransfer}>
+                                    <div className="transfer-account-field">
+                                        <span id="transfer-from-account-label">
+                                            From account (your personal accounts)
+                                        </span>
+                                        <div
+                                            className="account-type-dropdown"
+                                            ref={sourceAccountDropdownRef}
+                                            onKeyDown={(event) => {
+                                                if (event.key === 'Escape') {
+                                                    setIsSourceAccountOpen(false);
+                                                    sourceAccountTriggerRef.current?.focus();
+                                                }
+                                            }}
+                                        >
+                                            <button
+                                                ref={sourceAccountTriggerRef}
+                                                type="button"
+                                                className="account-type-trigger transfer-account-trigger"
+                                                aria-haspopup="listbox"
+                                                aria-expanded={isSourceAccountOpen}
+                                                aria-controls="transfer-from-account-options"
+                                                aria-label={`From account: ${
+                                                    selectedSourceAccount
+                                                        ? `${selectedSourceAccount.account_type.charAt(0).toUpperCase()}${selectedSourceAccount.account_type.slice(1)}`
+                                                        : 'Select an account'
+                                                }`}
+                                                disabled={isTransferring || isLoading}
+                                                onClick={() => setIsSourceAccountOpen((open) => !open)}
+                                            >
+                                                {selectedSourceAccount
+                                                    ? `${selectedSourceAccount.account_type.charAt(0).toUpperCase()}${selectedSourceAccount.account_type.slice(1)} •••• ${selectedSourceAccount.account_number.slice(-4)}`
+                                                    : 'Select an account'}
+                                                <svg viewBox="0 0 20 20" aria-hidden="true">
+                                                    <path d="m5 7.5 5 5 5-5" />
+                                                </svg>
+                                            </button>
+                                            {isSourceAccountOpen && (
+                                                <div
+                                                    id="transfer-from-account-options"
+                                                    className="account-type-options"
+                                                    role="listbox"
+                                                    aria-labelledby="transfer-from-account-label"
+                                                >
+                                                    {activeAccounts.map((account) => (
+                                                        <button
+                                                            key={account.id}
+                                                            type="button"
+                                                            role="option"
+                                                            aria-selected={String(account.id) === sourceAccountId}
+                                                            className="account-type-option"
+                                                            disabled={isTransferring || isLoading}
+                                                            onClick={() => {
+                                                                setSourceAccountId(String(account.id));
+                                                                setIsSourceAccountOpen(false);
+                                                                sourceAccountTriggerRef.current?.focus();
+                                                            }}
+                                                        >
+                                                            {account.account_type.charAt(0).toUpperCase() + account.account_type.slice(1)}
+                                                            {' •••• '}
+                                                            {account.account_number.slice(-4)}
+                                                            {' — '}
+                                                            {formatBalance(account.balance)}
+                                                        </button>
+                                                    ))}
+                                                </div>
+                                            )}
+                                        </div>
+                                    </div>
+                                    <label>
+                                        Recipient account number
+                                        <input
+                                            type="text"
+                                            inputMode="numeric"
+                                            autoComplete="off"
+                                            maxLength={14}
+                                            placeholder="12-digit account number"
+                                            value={recipientAccountNumber}
+                                            onChange={(event) =>
+                                                setRecipientAccountNumber(
+                                                    event.target.value.replace(/[^\d ]/g, ''),
+                                                )
+                                            }
+                                            required
+                                            disabled={isTransferring}
+                                        />
+                                    </label>
+                                    <label>
+                                        Amount (PKR)
+                                        <input
+                                            type="number"
+                                            className="transfer-amount-input"
+                                            min="0.01"
+                                            max="500000.00"
+                                            step="0.01"
+                                            placeholder="0.00"
+                                            value={transferAmount}
+                                            onChange={(event) => setTransferAmount(event.target.value)}
+                                            required
+                                            disabled={isTransferring}
+                                        />
+                                    </label>
+                                    <button
+                                        type="submit"
+                                        disabled={
+                                            isTransferring ||
+                                            isLoading ||
+                                            activeAccounts.length === 0
+                                        }
+                                    >
+                                        {isTransferring ? 'Processing...' : 'Send Money'}
+                                    </button>
+                                </form>
+                            )}
+                            <p className="dashboard-transfer-note">
+                                No transfer fee. Limits: PKR 500,000 per transfer, PKR 500,000 total and 20 successful transfers per day. Available balance is checked by the bank.
+                            </p>
+                        </section>
+                    )}
+
+                    {/* Transactions tab */}
+                    {activeTab === 'transactions' && (
+                        <section className="dashboard-transactions" id="transactions">
+                            <div className="dashboard-section-heading">
+                                <div>
+                                    <h2>{isAdmin ? 'Tenant transactions' : 'Recent transactions'}</h2>
+                                    <p>{isAdmin ? 'Latest activity across your tenant.' : 'Latest activity involving your accounts.'}</p>
+                                </div>
+                            </div>
+                            {transactionError && (
+                                <p className="dashboard-alert" role="alert">{transactionError}</p>
+                            )}
+                            {isLoadingTransactions ? (
+                                <p className="dashboard-empty">Loading transactions...</p>
+                            ) : transactionError ? (
+                                <p className="dashboard-empty">Transactions could not be loaded. Refresh to try again.</p>
+                            ) : transactions.length === 0 ? (
+                                <p className="dashboard-empty">No transactions yet.</p>
+                            ) : (
+                                <div className="dashboard-transaction-list">
+                                    {transactions.map((transaction) => (
+                                        <article className="dashboard-transaction-row" key={transaction.id}>
+                                            <div className="dashboard-transaction-icon">
+                                                {transaction.transaction_type === 'reversal' ? '↶' : '↗'}
+                                            </div>
+                                            <div className="dashboard-transaction-copy">
+                                                <strong>{transaction.transaction_type.replaceAll('_', ' ')}</strong>
+                                                <span>
+                                                    {new Date(transaction.created_at).toLocaleString()} · {formatTransactionReference(transaction.id)}
+                                                </span>
+                                            </div>
+                                            <span className={`dashboard-transaction-status status-${transaction.status}`}>
+                                                {transaction.status}
+                                            </span>
+                                            <strong className="dashboard-transaction-amount">
+                                                {formatBalance(transaction.amount)}
+                                            </strong>
                                             <button
                                                 type="button"
                                                 className="dashboard-detail-button"
-                                                onClick={() => void handleAccountFreezeToggle(account)}
-                                                disabled={updatingAccountId !== null}
+                                                onClick={() => void handleViewTransaction(transaction.id)}
                                             >
-                                                {updatingAccountId === account.id
-                                                    ? 'Saving...'
-                                                    : account.is_frozen
-                                                        ? 'Unfreeze account'
-                                                        : 'Freeze account'}
+                                                Details
                                             </button>
-                                        </div>
-                                    )}
-                                </article>
-                            ))}
-                        </div>
+                                        </article>
+                                    ))}
+                                </div>
+                            )}
+                            {!isLoadingTransactions && !transactionError && (
+                                <nav className="dashboard-pagination" aria-label="Transaction pages">
+                                    <button
+                                        type="button"
+                                        onClick={() => void loadTransactions(transactionPage - 1)}
+                                        disabled={transactionPage === 0}
+                                    >
+                                        Previous
+                                    </button>
+                                    <span>Page {transactionPage + 1}</span>
+                                    <button
+                                        type="button"
+                                        onClick={() => void loadTransactions(transactionPage + 1)}
+                                        disabled={!hasMoreTransactions}
+                                    >
+                                        Next
+                                    </button>
+                                </nav>
+                            )}
+                        </section>
                     )}
-                </section>
-                {isAdmin && (
-                    <AdminManagement
-                        currentUserId={currentUser.id}
-                        auditRefreshKey={adminAuditRefreshKey}
-                    />
-                )}
-            </main>
+
+                    {/* Accounts tab */}
+                    {activeTab === 'accounts' && (
+                        <section className="dashboard-accounts" id="accounts">
+                            <div className="dashboard-section-heading">
+                                <div>
+                                    <h2>{isAdmin ? 'Tenant accounts' : 'Your accounts'}</h2>
+                                    <p>
+                                        {isAdmin
+                                            ? 'Account status and balances are limited to your tenant.'
+                                            : 'Account balances and status, updated from your banking profile.'}
+                                    </p>
+                                </div>
+                                {!isAdmin && (
+                                    <form
+                                        className="dashboard-create-account"
+                                        onSubmit={handleCreateAccount}
+                                    >
+                                        <div
+                                            className="account-type-dropdown"
+                                            ref={accountTypeDropdownRef}
+                                            onKeyDown={(event) => {
+                                                if (event.key === 'Escape') {
+                                                    setIsAccountTypeOpen(false);
+                                                    accountTypeTriggerRef.current?.focus();
+                                                }
+                                            }}
+                                        >
+                                            <button
+                                                ref={accountTypeTriggerRef}
+                                                type="button"
+                                                className="account-type-trigger"
+                                                aria-label="New account type"
+                                                aria-haspopup="listbox"
+                                                aria-expanded={isAccountTypeOpen}
+                                                aria-controls="new-account-type-options"
+                                                disabled={isCreatingAccount}
+                                                onClick={() => setIsAccountTypeOpen((open) => !open)}
+                                            >
+                                                {newAccountType === 'savings' ? 'Savings' : 'Current'}
+                                                <svg viewBox="0 0 20 20" aria-hidden="true">
+                                                    <path d="m5 7.5 5 5 5-5" />
+                                                </svg>
+                                            </button>
+                                            {isAccountTypeOpen && (
+                                                <div
+                                                    id="new-account-type-options"
+                                                    className="account-type-options"
+                                                    role="listbox"
+                                                    aria-label="Account type"
+                                                >
+                                                    <button
+                                                        type="button"
+                                                        role="option"
+                                                        aria-selected={newAccountType === 'savings'}
+                                                        className="account-type-option"
+                                                        onClick={() => {
+                                                            setNewAccountType('savings');
+                                                            setIsAccountTypeOpen(false);
+                                                            accountTypeTriggerRef.current?.focus();
+                                                        }}
+                                                    >
+                                                        Savings
+                                                    </button>
+                                                    <button
+                                                        type="button"
+                                                        role="option"
+                                                        aria-selected={newAccountType === 'current'}
+                                                        className="account-type-option"
+                                                        onClick={() => {
+                                                            setNewAccountType('current');
+                                                            setIsAccountTypeOpen(false);
+                                                            accountTypeTriggerRef.current?.focus();
+                                                        }}
+                                                    >
+                                                        Current
+                                                    </button>
+                                                </div>
+                                            )}
+                                        </div>
+                                        <button type="submit" disabled={isCreatingAccount}>
+                                            {isCreatingAccount ? 'Opening...' : 'Open account'}
+                                        </button>
+                                    </form>
+                                )}
+                            </div>
+
+                            {accountCreateError && (
+                                <p className="dashboard-alert" role="alert">{accountCreateError}</p>
+                            )}
+                            {accountCreateNotice && (
+                                <p className="dashboard-success account-create-notice" role="status">{accountCreateNotice}</p>
+                            )}
+
+                            {isLoading ? (
+                                <p className="dashboard-empty">Loading accounts...</p>
+                            ) : loadError ? (
+                                <p className="dashboard-empty">
+                                    Accounts could not be loaded. Refresh to try again.
+                                </p>
+                            ) : accounts.length === 0 ? (
+                                <p className="dashboard-empty">
+                                    {isAdmin
+                                        ? 'No accounts are available in this tenant yet.'
+                                        : 'You do not have an account yet.'}
+                                </p>
+                            ) : (
+                                <div className="dashboard-account-grid">
+                                    {accounts.map((account) => (
+                                        <article className="dashboard-account-card" key={account.id}>
+                                            <div className="dashboard-account-top">
+                                                <span className="dashboard-account-icon">O</span>
+                                                <span className={`dashboard-status ${account.is_frozen ? 'is-frozen' : ''}`}>
+                                                    {account.is_frozen ? 'Frozen' : 'Active'}
+                                                </span>
+                                            </div>
+                                            <p className="dashboard-account-type">
+                                                {account.account_type} account
+                                            </p>
+                                            <strong className="dashboard-account-balance">
+                                                {formatBalance(account.balance)}
+                                            </strong>
+                                            <div className="dashboard-account-details">
+                                                <span>Account ending</span>
+                                                <strong>•••• {account.account_number.slice(-4)}</strong>
+                                            </div>
+                                            <div className="dashboard-account-actions">
+                                                <button
+                                                    type="button"
+                                                    className="dashboard-detail-button"
+                                                    onClick={() => void handleViewAccount(account.id)}
+                                                >
+                                                    Account details
+                                                </button>
+                                            </div>
+                                            {isAdmin && (
+                                                <div className="dashboard-account-details">
+                                                    <span>Customer ID</span>
+                                                    <strong>{account.user_id}</strong>
+                                                </div>
+                                            )}
+                                            {isAdmin && (
+                                                <div className="dashboard-account-actions">
+                                                    <button
+                                                        type="button"
+                                                        className="dashboard-detail-button"
+                                                        onClick={() => setFreezeConfirmationAccount(account)}
+                                                        disabled={updatingAccountId !== null}
+                                                    >
+                                                        {updatingAccountId === account.id
+                                                            ? 'Saving...'
+                                                            : account.is_frozen
+                                                                ? 'Unfreeze account'
+                                                                : 'Freeze account'}
+                                                    </button>
+                                                </div>
+                                            )}
+                                        </article>
+                                    ))}
+                                </div>
+                            )}
+                        </section>
+                    )}
+
+                    {activeTab === 'tenant-management' && isAdmin && (
+                        <AdminManagement
+                            currentUserId={currentUser.id}
+                            auditRefreshKey={adminAuditRefreshKey}
+                        />
+                    )}
+                </main>
+            </div>
+
+            {/* MODALS (unchanged) */}
+            {freezeConfirmationAccount && (
+                <div
+                    className="dashboard-modal-backdrop"
+                    onMouseDown={(event) => {
+                        if (
+                            event.target === event.currentTarget &&
+                            updatingAccountId === null
+                        ) {
+                            setFreezeConfirmationAccount(null);
+                        }
+                    }}
+                >
+                    <section
+                        className="dashboard-confirm-modal"
+                        role="alertdialog"
+                        aria-modal="true"
+                        aria-labelledby="freeze-confirmation-title"
+                        aria-describedby="freeze-confirmation-message"
+                    >
+                        <h2 id="freeze-confirmation-title">Confirm account status</h2>
+                        <p id="freeze-confirmation-message">
+                            Are you sure you want to {freezeConfirmationAccount.is_frozen ? 'unfreeze' : 'freeze'} this account?
+                        </p>
+                        <div className="dashboard-confirm-actions">
+                            <button
+                                type="button"
+                                className="dashboard-confirm-cancel"
+                                onClick={() => setFreezeConfirmationAccount(null)}
+                                disabled={updatingAccountId !== null}
+                            >
+                                Cancel
+                            </button>
+                            <button
+                                type="button"
+                                className="dashboard-confirm-submit"
+                                onClick={async () => {
+                                    await handleAccountFreezeToggle(freezeConfirmationAccount);
+                                    setFreezeConfirmationAccount(null);
+                                }}
+                                disabled={updatingAccountId !== null}
+                            >
+                                {updatingAccountId === freezeConfirmationAccount.id
+                                    ? 'Processing...'
+                                    : 'Confirm'}
+                            </button>
+                        </div>
+                    </section>
+                </div>
+            )}
 
             {(selectedAccount || isLoadingAccountDetails || accountDetailsError) && (
                 <div
@@ -750,7 +1373,7 @@ function Dashboard({
                                 <div><dt>Account type</dt><dd>{selectedAccount.account_type}</dd></div>
                                 <div><dt>Balance</dt><dd>{formatBalance(selectedAccount.balance)}</dd></div>
                                 <div><dt>Status</dt><dd>{selectedAccount.is_frozen ? 'Frozen' : 'Active'}</dd></div>
-                                <div><dt>Branch</dt><dd>{selectedAccount.branch_id ?? 'Not assigned'}</dd></div>
+                                <div><dt>Branch</dt><dd>{resolveBranchName(selectedAccount.branch_id, branches)}</dd></div>
                                 {isAdmin && (
                                     <div><dt>Customer ID</dt><dd>{selectedAccount.user_id}</dd></div>
                                 )}
@@ -797,7 +1420,7 @@ function Dashboard({
                         ) : selectedTransaction ? (
                             <>
                                 <dl className="dashboard-detail-list">
-                                    <div><dt>Reference</dt><dd>{selectedTransaction.id}</dd></div>
+                                    <div><dt>Reference</dt><dd>{formatTransactionReference(selectedTransaction.id)}</dd></div>
                                     <div><dt>Type</dt><dd>{selectedTransaction.transaction_type.replaceAll('_', ' ')}</dd></div>
                                     <div><dt>Status</dt><dd>{selectedTransaction.status}</dd></div>
                                     <div><dt>Amount</dt><dd>{formatBalance(selectedTransaction.amount)}</dd></div>
@@ -807,7 +1430,7 @@ function Dashboard({
                                     <div><dt>Destination account ID</dt><dd>{selectedTransaction.to_account_id ?? 'External / system'}</dd></div>
                                     <div><dt>Payment channel</dt><dd>{selectedTransaction.payment_channel ?? 'Not specified'}</dd></div>
                                     {selectedTransaction.reversal_of_transaction_id !== null && (
-                                        <div><dt>Reverses transaction</dt><dd>{selectedTransaction.reversal_of_transaction_id}</dd></div>
+                                        <div><dt>Reverses transaction</dt><dd>{formatTransactionReference(selectedTransaction.reversal_of_transaction_id)}</dd></div>
                                     )}
                                     <div><dt>Created</dt><dd>{new Date(selectedTransaction.created_at).toLocaleString()}</dd></div>
                                 </dl>
@@ -815,7 +1438,7 @@ function Dashboard({
                                     <p className="dashboard-alert" role="alert">{reversalError}</p>
                                 )}
                                 {reversalNotice && (
-                                    <p className="dashboard-success" role="status">{reversalNotice}</p>
+                                    <p className="dashboard-success dashboard-toast" role="status">{reversalNotice}</p>
                                 )}
                                 {selectedTransaction.transaction_type === 'transfer' &&
                                     selectedTransaction.status === 'success' &&

@@ -10,6 +10,7 @@ import {
     setAccessToken,
     clearAccessToken,
 } from './tokenManager';
+import { authorizedFetch } from './apiClient';
 
 
 const API_URL = import.meta.env.VITE_API_URL;
@@ -235,4 +236,52 @@ export async function resetPassword(
     });
 
     return handleResponse<ApiMessageResponse>(response);
+}
+
+// ==========================================================
+// PROFILE UPDATE
+// ==========================================================
+export async function updateName(newName: string): Promise<void> {
+    const response = await authorizedFetch('/auth/me/name', {
+        method: 'PATCH',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ new_name: newName }),
+    });
+
+    if (!response.ok) {
+        const data = await response.json().catch(() => ({}));
+        throw new Error(data.detail || 'Unable to update name');
+    }
+}
+
+export async function updateEmail(newEmail: string): Promise<void> {
+    const response = await authorizedFetch('/auth/me/email', {
+        method: 'PATCH',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ new_email: newEmail }),
+    });
+
+    if (!response.ok) {
+        const data = await response.json().catch(() => ({}));
+        throw new Error(data.detail || 'Unable to update email');
+    }
+}
+
+export async function updatePassword(
+    currentPassword: string,
+    newPassword: string,
+): Promise<void> {
+    const response = await authorizedFetch('/auth/me/password', {
+        method: 'PATCH',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({
+            current_password: currentPassword,
+            new_password: newPassword,
+        }),
+    });
+
+    if (!response.ok) {
+        const data = await response.json().catch(() => ({}));
+        throw new Error(data.detail || 'Unable to update password');
+    }
 }

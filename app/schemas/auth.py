@@ -1,4 +1,4 @@
-from typing import Literal
+from typing import Any, Literal
 
 from pydantic import BaseModel, ConfigDict, EmailStr, Field, field_validator
 
@@ -80,3 +80,27 @@ class ResetPasswordRequest(BaseModel):
         if len(value.encode("utf-8")) > 72:
             raise ValueError("Password cannot exceed 72 UTF-8 bytes.")
         return value
+
+
+# ==========================================================
+# 7. PROFILE UPDATE
+# ==========================================================
+class UpdateNameRequest(BaseModel):
+    new_name: str = Field(min_length=2, max_length=50)
+
+    @field_validator("new_name")
+    @classmethod
+    def normalize_name(cls, value: str) -> str:
+        normalized = value.strip()
+        if not normalized:
+            raise ValueError("Name cannot be blank")
+        return normalized
+
+
+class UpdateEmailRequest(BaseModel):
+    new_email: EmailStr
+
+
+class UpdatePasswordRequest(BaseModel):
+    current_password: str = Field(min_length=1)
+    new_password: str = Field(min_length=8, max_length=128)

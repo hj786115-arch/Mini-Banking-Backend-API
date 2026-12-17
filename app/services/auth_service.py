@@ -73,9 +73,7 @@ def register_user(db: Session, user_data: UserRegister) -> UserDB:
 
     default_tenant = cast(
         TenantDB | None,
-        db.query(TenantDB)
-        .filter(TenantDB.id == settings.DEFAULT_TENANT_ID)
-        .first(),
+        db.query(TenantDB).filter(TenantDB.id == settings.DEFAULT_TENANT_ID).first(),
     )
 
     if default_tenant is None:
@@ -246,12 +244,7 @@ def create_user_token_pair(
         user_id=user.id,
         token_hash=hash_refresh_token(refresh_token),
         session_id=session_id,
-        expires_at=(
-            now
-            + datetime.timedelta(
-                days=settings.REFRESH_TOKEN_EXPIRE_DAYS
-            )
-        ),
+        expires_at=(now + datetime.timedelta(days=settings.REFRESH_TOKEN_EXPIRE_DAYS)),
         is_revoked=False,
     )
 
@@ -290,8 +283,10 @@ def login_user(
         else None
     )
 
-    if user is None or not hashed_password or not verify_password(
-        password, hashed_password
+    if (
+        user is None
+        or not hashed_password
+        or not verify_password(password, hashed_password)
     ):
         try:
             record_login_failure(db, email, client_ip)
@@ -517,10 +512,7 @@ def request_password_reset(db: Session, email: str) -> None:
     try:
         user = cast(
             UserDB | None,
-            db.query(UserDB)
-            .filter(UserDB.email == email)
-            .with_for_update()
-            .first(),
+            db.query(UserDB).filter(UserDB.email == email).with_for_update().first(),
         )
 
         if user is None or not cast(bool, user.is_verified):
@@ -603,9 +595,7 @@ def request_password_reset(db: Session, email: str) -> None:
         return
 
     if not delivery_succeeded:
-        logger.error(
-            "Password reset OTP email delivery failed after database commit"
-        )
+        logger.error("Password reset OTP email delivery failed after database commit")
         queue_otp_email_retry(
             db,
             cast(int, user.id),
@@ -632,10 +622,7 @@ def reset_user_password(
     try:
         user = cast(
             UserDB | None,
-            db.query(UserDB)
-            .filter(UserDB.email == email)
-            .with_for_update()
-            .first(),
+            db.query(UserDB).filter(UserDB.email == email).with_for_update().first(),
         )
 
         if user is None or not cast(bool, user.is_verified):
@@ -680,3 +667,115 @@ def reset_user_password(
         db.rollback()
         logger.exception("Password reset failed")
         raise RuntimeError("Unable to reset password") from None
+
+    # ==========================================================
+
+
+# 11. UPDATE USER NAME
+# ==========================================================
+def update_user_name(
+    db: Session,
+    user: UserDB,
+    new_name: str,
+) -> UserDB:
+    """Update the authenticated user's name."""
+    try:
+        normalized = new_name.strip()
+        if len(normalized) < 2:
+            raise ValueError("Name must be at least 2 characters")
+
+        setattr(user, "name", normalized)
+        db.commit()
+        db.refresh(user)
+        return user
+
+    except ValueError:
+        db.rollback()
+        raise
+
+    except Exception:
+        db.rollback()
+        logger.exception("Name update failed")
+        raise RuntimeError("Unable to update name") from None
+
+
+# ==========================================================
+# 12. UPDATE USER EMAIL
+# ==========================================================
+def update_user_email(
+    db: Session,
+    user: UserDB,
+    new_email: str,
+) -> UserDB:
+    """Update the authenticated user's email."""
+    try:
+        normalized_email = new_email.strip().lower()
+
+        if normalized_email == str(getattr(user, "email")).lower():
+            raise ValueError("New email is the same as the current email")
+
+        existing = db.query(UserDB).filter(UserDB.email == normalized_email).first()
+        if existing is not None:
+            raise ValueError("Email already registered")
+
+        setattr(user, "email", normalized_email)
+        db.commit()
+        db.refresh(user)
+        return user
+
+    except ValueError:
+        db.rollback()
+        raise
+
+    except Exception:
+        db.rollback()
+        logger.exception("Email update failed")
+        raise RuntimeError("Unable to update email") from None
+
+
+# ==========================================================
+# 13. UPDATE USER PASSWORD
+# ==========================================================
+def update_user_password(
+    db: Session,
+    user: UserDB,
+    current_password: str,
+    new_password: str,
+) -> None:
+    """Update the authenticated user's password after verifying current password."""
+    try:
+        hashed_password = cast(str | None, getattr(user, "hashed_password", None))
+        if not hashed_password or not verify_password(
+            current_password,
+            hashed_password,
+        ):
+            raise ValueError("Current password is incorrect")
+
+        if current_password == new_password:
+            raise ValueError("New password must be different from current password")
+
+        setattr(
+            user,
+            "hashed_password",
+            get_password_hash(new_password),
+        )
+
+        # Revoke all active sessions (force re-login) for security
+        db.query(RefreshTokenDB).filter(
+            RefreshTokenDB.user_id == user.id,
+            RefreshTokenDB.is_revoked.is_(False),
+        ).update(
+            {"is_revoked": True},
+            synchronize_session=False,
+        )
+
+        db.commit()
+
+    except ValueError:
+        db.rollback()
+        raise
+
+    except Exception:
+        db.rollback()
+        logger.exception("Password update failed")
+        raise RuntimeError("Unable to update password") from None

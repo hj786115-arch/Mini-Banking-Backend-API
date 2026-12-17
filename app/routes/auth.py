@@ -31,6 +31,12 @@ from app.schemas.auth import (
 from app.services import auth_service
 from app.services.login_rate_limit import LoginRateLimitExceeded
 
+from app.schemas.auth import (
+    UpdateNameRequest,
+    UpdateEmailRequest,
+    UpdatePasswordRequest,
+)
+
 
 router = APIRouter(prefix="/auth", tags=["Authentication"])
 logger = logging.getLogger(__name__)
@@ -242,11 +248,7 @@ def login(
             db=db,
             email=form_data.username,
             password=form_data.password,
-            client_ip=(
-                request.client.host
-                if request.client is not None
-                else None
-            ),
+            client_ip=(request.client.host if request.client is not None else None),
         )
 
     except LoginRateLimitExceeded as exc:
@@ -435,3 +437,64 @@ def reset_password(
         ) from exc
 
     return {"message": "Password reset successfully. Please log in again."}
+
+
+# ==========================================================
+# UPDATE NAME
+# ==========================================================
+@router.patch("/me/name")
+def update_name(
+    data: UpdateNameRequest,
+    db: Annotated[Session, Depends(get_db)],
+    current_user: Annotated[UserDB, Depends(get_current_user)],
+):
+    try:
+        auth_service.update_user_name(db, current_user, data.new_name)
+    except ValueError as exc:
+        raise HTTPException(status_code=400, detail=str(exc)) from exc
+    except Exception as exc:
+        raise HTTPException(status_code=500, detail="Unable to update name") from exc
+    return {"message": "Name updated successfully."}
+
+
+# ==========================================================
+# UPDATE EMAIL
+# ==========================================================
+@router.patch("/me/email")
+def update_email(
+    data: UpdateEmailRequest,
+    db: Annotated[Session, Depends(get_db)],
+    current_user: Annotated[UserDB, Depends(get_current_user)],
+):
+    try:
+        auth_service.update_user_email(db, current_user, data.new_email)
+    except ValueError as exc:
+        raise HTTPException(status_code=400, detail=str(exc)) from exc
+    except Exception as exc:
+        raise HTTPException(status_code=500, detail="Unable to update email") from exc
+    return {"message": "Email updated successfully."}
+
+
+# ==========================================================
+# UPDATE PASSWORD
+# ==========================================================
+@router.patch("/me/password")
+def update_password(
+    data: UpdatePasswordRequest,
+    db: Annotated[Session, Depends(get_db)],
+    current_user: Annotated[UserDB, Depends(get_current_user)],
+):
+    try:
+        auth_service.update_user_password(
+            db,
+            current_user,
+            data.current_password,
+            data.new_password,
+        )
+    except ValueError as exc:
+        raise HTTPException(status_code=400, detail=str(exc)) from exc
+    except Exception as exc:
+        raise HTTPException(
+            status_code=500, detail="Unable to update password"
+        ) from exc
+    return {"message": "Password updated successfully. Please login again."}
