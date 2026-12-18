@@ -72,7 +72,6 @@ function SettingsMenu({
                 </span>
                 <span className="settings-popup-label">
                     <strong>Profile</strong>
-                    <small>Your account details</small>
                 </span>
                 <svg className="settings-popup-chevron" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true">
                     <path d="M9 6l6 6-6 6" />
@@ -93,7 +92,6 @@ function SettingsMenu({
                 </span>
                 <span className="settings-popup-label">
                     <strong>Security</strong>
-                    <small>Name, email and password</small>
                 </span>
                 <svg className="settings-popup-chevron" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true">
                     <path d="M9 6l6 6-6 6" />
@@ -123,7 +121,6 @@ function SettingsMenu({
                 </span>
                 <span className="settings-popup-label">
                     <strong>Dark mode</strong>
-                    <small>{darkMode ? 'On' : 'Off'}</small>
                 </span>
                 <span className={`settings-switch${darkMode ? ' is-on' : ''}`} aria-hidden="true">
                     <span className="settings-switch-thumb" />

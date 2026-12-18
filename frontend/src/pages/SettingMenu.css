@@ -49,9 +49,9 @@ body.dark-mode .settings-popup {
 }
 
 .settings-popup-title {
-    margin: 4px 10px 8px;
+    margin: 2px 8px 4px;
     color: var(--sp-muted);
-    font-size: 0.7rem;
+    font-size: 0.65rem;
     font-weight: 700;
     letter-spacing: 0.1em;
     text-transform: uppercase;
@@ -60,9 +60,9 @@ body.dark-mode .settings-popup {
 .settings-popup-item {
     display: flex;
     align-items: center;
-    gap: 12px;
+    gap: 8px;
     width: 100%;
-    padding: 9px 10px;
+    padding: 8px;
     border: 0;
     border-radius: 12px;
     background: transparent;
@@ -90,8 +90,8 @@ body.dark-mode .settings-popup {
     position: relative;
     display: grid;
     flex: none;
-    width: 36px;
-    height: 36px;
+    width: 28px;
+    height: 28px;
     place-items: center;
     border-radius: 10px;
     background: var(--sp-icon-bg);
@@ -99,37 +99,33 @@ body.dark-mode .settings-popup {
 }
 
 .settings-popup-icon svg {
-    width: 19px;
-    height: 19px;
+    width: 16px;
+    height: 16px;
 }
 
 .settings-popup-label {
     display: flex;
     flex: 1;
-    flex-direction: column;
+    align-items: center;
     min-width: 0;
+    white-space: nowrap;
 }
 
 .settings-popup-label strong {
-    font-size: 0.92rem;
+    font-size: 0.875rem;
     font-weight: 600;
-}
-
-.settings-popup-label small {
-    color: var(--sp-muted);
-    font-size: 0.75rem;
 }
 
 .settings-popup-chevron {
     flex: none;
-    width: 16px;
-    height: 16px;
+    width: 14px;
+    height: 14px;
     color: var(--sp-muted);
 }
 
 .settings-popup-divider {
     height: 1px;
-    margin: 6px 6px;
+    margin: 4px 6px;
     background: var(--sp-border);
 }
 
@@ -164,8 +160,8 @@ body.dark-mode .settings-popup {
 .settings-switch {
     flex: none;
     position: relative;
-    width: 40px;
-    height: 22px;
+    width: 34px;
+    height: 20px;
     border-radius: 999px;
     background: rgba(107, 100, 133, 0.35);
     transition: background-color 200ms ease;
@@ -179,8 +175,8 @@ body.dark-mode .settings-popup {
     position: absolute;
     top: 3px;
     left: 3px;
-    width: 16px;
-    height: 16px;
+    width: 14px;
+    height: 14px;
     border-radius: 50%;
     background: #ffffff;
     box-shadow: 0 1px 3px rgba(0, 0, 0, 0.3);
@@ -188,7 +184,7 @@ body.dark-mode .settings-popup {
 }
 
 .settings-switch.is-on .settings-switch-thumb {
-    transform: translateX(18px);
+    transform: translateX(14px);
 }
 
 @media (prefers-reduced-motion: reduce) {
