@@ -288,6 +288,10 @@ body.dark-mode .settings-profile-accounts-card {
     margin-top: auto;
 }
 
+.settings-profile-mobile-settings {
+    display: none;
+}
+
 .settings-profile-accounts-card {
     align-self: stretch;
 }
@@ -456,6 +460,135 @@ body.dark-mode .settings-account-count {
 body.dark-mode .settings-profile-account {
     border-color: #334155;
     background: rgba(15, 23, 42, 0.35);
+}
+
+@media (max-width: 767.98px) {
+    .settings-profile-grid {
+        gap: 12px;
+    }
+
+    .settings-profile-card,
+    .settings-profile-accounts-card,
+    .settings-profile-mobile-settings {
+        padding: 18px;
+        border-radius: 16px;
+    }
+
+    .settings-profile-edit-button {
+        display: none;
+    }
+
+    .settings-profile-mobile-settings {
+        display: block;
+    }
+
+    .settings-profile-mobile-settings h3 {
+        margin: 0;
+        color: var(--st-text);
+        font-size: 1rem;
+    }
+
+    .settings-profile-mobile-setting {
+        width: 100%;
+        min-height: 66px;
+        padding: 10px 0;
+        display: flex;
+        align-items: center;
+        justify-content: space-between;
+        gap: 12px;
+        border: 0;
+        border-top: 1px solid #f1f5f9;
+        background: transparent;
+        color: var(--st-text);
+        font: inherit;
+        text-align: left;
+    }
+
+    .settings-profile-mobile-settings h3 + .settings-profile-mobile-setting {
+        margin-top: 10px;
+    }
+
+    .settings-profile-mobile-setting > span:first-child {
+        min-width: 0;
+        display: flex;
+        flex-direction: column;
+        gap: 4px;
+    }
+
+    .settings-profile-mobile-setting strong {
+        color: var(--st-text);
+        font-size: 0.9rem;
+        font-weight: 650;
+    }
+
+    .settings-profile-mobile-setting small,
+    .settings-profile-mobile-chevron {
+        color: var(--st-muted);
+        font-size: 0.78rem;
+    }
+
+    .settings-profile-mobile-setting:not(div) {
+        cursor: pointer;
+    }
+
+    .settings-profile-mobile-setting:disabled {
+        opacity: 0.65;
+        cursor: wait;
+    }
+
+    .settings-profile-mobile-setting .settings-profile-mobile-chevron {
+        flex: none;
+        font-size: 1.5rem;
+        line-height: 1;
+    }
+
+    .settings-profile-theme-toggle {
+        width: 44px;
+        height: 26px;
+        flex: none;
+        padding: 3px;
+        border: 0;
+        border-radius: 999px;
+        background: #cbd5e1;
+        cursor: pointer;
+        transition: background-color 150ms ease;
+    }
+
+    .settings-profile-theme-toggle[aria-checked="true"] {
+        background: #7c3aed;
+    }
+
+    .settings-profile-theme-toggle span {
+        display: block;
+        width: 20px;
+        height: 20px;
+        border-radius: 50%;
+        background: #ffffff;
+        box-shadow: 0 1px 3px rgba(15, 23, 42, 0.2);
+        transition: transform 150ms ease;
+    }
+
+    .settings-profile-theme-toggle[aria-checked="true"] span {
+        transform: translateX(18px);
+    }
+
+    .settings-profile-mobile-logout strong {
+        color: #b91c1c;
+    }
+}
+
+@media (max-width: 767.98px) {
+    body.dark-mode .settings-profile-mobile-setting {
+        border-top-color: #334155;
+    }
+
+    body.dark-mode .settings-profile-theme-toggle:not([aria-checked="true"]) {
+        background: #475569;
+    }
+
+    body.dark-mode .settings-profile-mobile-logout strong {
+        color: #fca5a5;
+    }
 }
 
 body.dark-mode .settings-profile-account:hover {

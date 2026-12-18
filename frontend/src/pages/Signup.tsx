@@ -3,6 +3,7 @@ import { useEffect, useState } from 'react';
 
 import { registerUser } from '../services/authService';
 import { getBranches } from '../services/branchService';
+import MobileAuthHero from '../components/MobileAuthHero';
 
 import type { ApiMessageResponse } from '../types/auth';
 import type { BranchResponse } from '../types/branch';
@@ -108,6 +109,7 @@ function Signup({ onSignupSuccess, onLoginClick }: SignupProps) {
     return (
         <div className="orvian-auth-page">
             <div className="orvian-auth-layout">
+                <MobileAuthHero />
 
                 {/* LEFT: BRANDING PANEL */}
                 <section className="orvian-brand-panel">

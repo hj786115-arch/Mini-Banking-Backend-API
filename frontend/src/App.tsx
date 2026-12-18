@@ -123,6 +123,13 @@ function App() {
         setCurrentScreen('login');
     }
 
+    function handleOTPBackToSignIn() {
+        setUserEmail('');
+        setOtpNotice('');
+        setOtpEmailDeliveryPending(false);
+        setCurrentScreen('login');
+    }
+
     function handleVerifyAccount(email: string) {
         setUserEmail(email);
         setOtpNotice('Enter the verification code sent to your email.');
@@ -288,6 +295,7 @@ function App() {
                 initialNotice={otpNotice}
                 emailDeliveryPending={otpEmailDeliveryPending}
                 onVerified={handleOTPVerified}
+                onBackToSignIn={handleOTPBackToSignIn}
             />
         );
     }

@@ -1,6 +1,7 @@
 
 import { useState } from 'react';
 import { AuthRequestError, loginUser } from '../services/authService';
+import MobileAuthHero from '../components/MobileAuthHero';
 
 interface LoginProps {
     onLoginSuccess: () => void | Promise<void>;
@@ -52,6 +53,7 @@ function Login({
     return (
         <div className="orvian-auth-page">
             <div className="orvian-auth-layout">
+                <MobileAuthHero />
 
                 {/* LEFT: BRANDING PANEL */}
                 <section className="orvian-brand-panel">

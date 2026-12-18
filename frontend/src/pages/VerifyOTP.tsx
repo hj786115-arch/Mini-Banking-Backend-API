@@ -8,6 +8,7 @@ interface VerifyOTPProps {
     initialNotice: string;
     emailDeliveryPending: boolean;
     onVerified: () => void;
+    onBackToSignIn: () => void;
 }
 
 function VerifyOTP({
@@ -15,6 +16,7 @@ function VerifyOTP({
     initialNotice,
     emailDeliveryPending: initialEmailDeliveryPending,
     onVerified,
+    onBackToSignIn,
 }: VerifyOTPProps) {
     const [otpCode, setOtpCode] = useState('');
     const [loading, setLoading] = useState(false);
@@ -150,6 +152,16 @@ function VerifyOTP({
                         : countdown > 0
                             ? `Resend in ${countdown}s`
                             : 'Resend code'}
+                </button>
+            </div>
+
+            <div className="orvian-signup-option verify-back-to-sign-in">
+                <button
+                    className="orvian-text-link"
+                    type="button"
+                    onClick={onBackToSignIn}
+                >
+                    ← Back to Sign In
                 </button>
             </div>
         </AuthSplitLayout>

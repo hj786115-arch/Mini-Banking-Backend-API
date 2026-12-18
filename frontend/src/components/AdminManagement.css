@@ -444,4 +444,29 @@ body.dark-mode .admin-status-message {
     .admin-user-row {
         flex-direction: column;
     }
+
+    .admin-audit-row {
+        flex-direction: column;
+        gap: 6px;
+    }
+
+    .admin-audit-main {
+        min-width: 0;
+        overflow-wrap: anywhere;
+    }
+
+    .admin-audit-row time {
+        text-align: left;
+        overflow-wrap: anywhere;
+    }
+
+    .admin-page-controls {
+        flex-wrap: wrap;
+    }
+
+    .admin-page-controls span {
+        flex: 1 1 100%;
+        order: -1;
+        text-align: center;
+    }
 }

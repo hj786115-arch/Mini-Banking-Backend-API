@@ -812,6 +812,10 @@
     font-size: 12px;
 }
 
+.verify-back-to-sign-in {
+    margin-top: 12px;
+}
+
 .orvian-form-footer {
     margin-top: 32px;
     color: #a29aaa;
@@ -840,6 +844,10 @@
 ========================================= */
 
 .orvian-mobile-brand {
+    display: none;
+}
+
+.orvian-mobile-auth-hero {
     display: none;
 }
 
@@ -992,5 +1000,229 @@
 @media (prefers-reduced-motion: reduce) {
     .auth-flow-panel {
         transition: none;
+    }
+}
+
+@media (max-width: 767.98px) {
+    .auth-flow-stage {
+        height: auto;
+        min-height: 100vh;
+        min-height: 100dvh;
+        overflow: visible;
+    }
+
+    .auth-flow-panel {
+        position: relative;
+        inset: auto;
+        height: auto;
+        min-height: 100vh;
+        min-height: 100dvh;
+    }
+
+    .auth-flow-panel:not(.auth-flow-active) {
+        display: none;
+    }
+
+    .orvian-auth-page {
+        display: block;
+        width: 100%;
+        min-height: 100vh;
+        min-height: 100dvh;
+        padding: 0;
+        background: #110a24;
+    }
+
+    .orvian-auth-layout {
+        display: flex;
+        width: 100%;
+        max-width: none;
+        height: auto;
+        min-height: 100vh;
+        min-height: 100dvh;
+        flex-direction: column;
+        overflow: visible;
+        border-radius: 0;
+        background: transparent;
+        box-shadow: none;
+    }
+
+    .orvian-mobile-auth-hero {
+        position: relative;
+        display: block;
+        flex: none;
+        overflow: hidden;
+        padding: 28px 20px 46px;
+        color: #ffffff;
+        background: linear-gradient(135deg, #231546, #180e33 58%, #110a24);
+    }
+
+    .orvian-mobile-hero-brand {
+        display: flex;
+        align-items: center;
+        gap: 11px;
+    }
+
+    .orvian-mobile-hero-brand .orvian-brand-icon {
+        width: 40px;
+        height: 40px;
+        flex: none;
+        border-radius: 50%;
+        background: rgba(255, 255, 255, 0.12);
+    }
+
+    .orvian-mobile-hero-brand strong,
+    .orvian-mobile-hero-brand span {
+        display: block;
+    }
+
+    .orvian-mobile-hero-brand strong {
+        font-size: 14px;
+        letter-spacing: 1.5px;
+    }
+
+    .orvian-mobile-hero-brand > div:last-child > span {
+        margin-top: 3px;
+        color: rgba(255, 255, 255, 0.65);
+        font-size: 9px;
+        font-weight: 700;
+        letter-spacing: 1.35px;
+    }
+
+    .orvian-mobile-auth-hero h1 {
+        margin: 12px 0 0;
+        color: #ffffff;
+        font-size: 24px;
+        font-weight: 750;
+        line-height: 1.15;
+    }
+
+    .orvian-mobile-auth-hero h1 span {
+        display: block;
+        color: #d1a9ff;
+    }
+
+    .orvian-mobile-hero-card-frame {
+        width: calc(100% - 8px);
+        margin: 16px auto 0;
+        transform: rotate(-1deg);
+    }
+
+    .orvian-mobile-hero-card {
+        padding: 14px;
+        border: 1px solid rgba(255, 255, 255, 0.15);
+        border-radius: 16px;
+        background: rgba(255, 255, 255, 0.1);
+        box-shadow: 0 16px 34px rgba(5, 2, 15, 0.28);
+        backdrop-filter: blur(14px);
+        animation: orvianFloat 3s ease-in-out infinite;
+    }
+
+    .orvian-mobile-hero-card-brand {
+        color: rgba(255, 255, 255, 0.88);
+        font-size: 11px;
+        font-weight: 800;
+        letter-spacing: 1.8px;
+    }
+
+    .orvian-mobile-hero-balance-label {
+        display: block;
+        margin-top: 13px;
+        color: rgba(255, 255, 255, 0.65);
+        font-size: 9px;
+        font-weight: 700;
+        letter-spacing: 1.5px;
+    }
+
+    .orvian-mobile-hero-balance {
+        display: block;
+        margin-top: 3px;
+        color: #ffffff;
+        font-size: 26px;
+        font-weight: 750;
+        line-height: 1.15;
+        letter-spacing: -0.5px;
+    }
+
+    .orvian-mobile-hero-card-footer {
+        display: flex;
+        align-items: center;
+        justify-content: space-between;
+        gap: 8px;
+        margin-top: 12px;
+    }
+
+    .orvian-mobile-hero-card-number {
+        color: rgba(255, 255, 255, 0.8);
+        font-size: 10px;
+        letter-spacing: 0.35px;
+        white-space: nowrap;
+    }
+
+    .orvian-mobile-hero-security {
+        flex: none;
+        padding: 5px 8px;
+        border: 1px solid rgba(255, 255, 255, 0.14);
+        border-radius: 999px;
+        background: rgba(111, 73, 157, 0.42);
+        color: #ffffff;
+        font-size: 9px;
+        font-weight: 650;
+        white-space: nowrap;
+    }
+
+    .orvian-form-panel {
+        position: relative;
+        z-index: 10;
+        min-height: 0;
+        flex: 1;
+        align-items: flex-start;
+        justify-content: flex-start;
+        margin-top: -24px;
+        padding: 28px 24px 32px;
+        border-radius: 24px 24px 0 0;
+        background: #ffffff;
+    }
+
+    .orvian-login-card {
+        width: 100%;
+        max-width: 420px;
+    }
+
+    .orvian-mobile-brand {
+        display: none;
+    }
+
+    body.dark-mode .orvian-form-panel {
+        background: #160f29;
+    }
+
+    body.dark-mode .orvian-form-heading h2,
+    body.dark-mode .orvian-field label {
+        color: #f4eefb;
+    }
+
+    body.dark-mode .orvian-form-heading p,
+    body.dark-mode .orvian-signup-option {
+        color: #b8acc5;
+    }
+
+    body.dark-mode .orvian-form-heading .orvian-eyebrow {
+        color: #c9a8ed;
+    }
+
+    body.dark-mode .orvian-field input,
+    body.dark-mode .orvian-field select {
+        border-color: #493b5a;
+        background: #211832;
+        color: #ffffff;
+    }
+
+    body.dark-mode .orvian-field input:focus,
+    body.dark-mode .orvian-field select:focus {
+        background: #291d3a;
+    }
+
+    body.dark-mode .orvian-form-footer {
+        color: #a99bb8;
     }
 }

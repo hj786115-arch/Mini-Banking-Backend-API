@@ -148,6 +148,7 @@ function Dashboard({
     const [darkMode, setDarkMode] = useState<boolean>(() => {
         return localStorage.getItem('orvian_dark_mode') === 'true';
     });
+    const [isMobileSecurityOpen, setIsMobileSecurityOpen] = useState(false);
 
     const transferAttempt = useRef<{
         fingerprint: string;
@@ -158,6 +159,26 @@ function Dashboard({
         document.body.classList.toggle('dark-mode', darkMode);
         localStorage.setItem('orvian_dark_mode', String(darkMode));
     }, [darkMode]);
+
+    useEffect(() => {
+        if (!isMobileSecurityOpen) {
+            return;
+        }
+
+        const previousOverflow = document.body.style.overflow;
+        document.body.style.overflow = 'hidden';
+        const handleKeyDown = (event: KeyboardEvent) => {
+            if (event.key === 'Escape') {
+                setIsMobileSecurityOpen(false);
+            }
+        };
+        window.addEventListener('keydown', handleKeyDown);
+
+        return () => {
+            document.body.style.overflow = previousOverflow;
+            window.removeEventListener('keydown', handleKeyDown);
+        };
+    }, [isMobileSecurityOpen]);
 
     useEffect(() => {
         if (!accountCreateNotice) {
@@ -327,6 +348,14 @@ function Dashboard({
     function openSettingsPage(page: 'profile' | 'security') {
         setActiveTab(page);
         setIsSettingsOpen(false);
+    }
+
+    function openProfileSecurity() {
+        if (window.matchMedia('(max-width: 767.98px)').matches) {
+            setIsMobileSecurityOpen(true);
+            return;
+        }
+        setActiveTab('security');
     }
 
     function getIdempotencyKey(request: InternalTransferRequest): string {
@@ -543,6 +572,15 @@ function Dashboard({
         (account) => !account.is_frozen,
     ).length;
     const isAdmin = currentUser.role === 'admin';
+    const mobileBalanceAccounts = accounts.filter(
+        (account) =>
+            !account.is_frozen &&
+            (!isAdmin || account.user_id === currentUser.id),
+    );
+    const mobileCombinedBalance = mobileBalanceAccounts.reduce(
+        (total, account) => total + Number(account.balance),
+        0,
+    );
     const userInitial = (displayName || displayEmail || '?')
         .trim()
         .charAt(0)
@@ -699,9 +737,87 @@ function Dashboard({
                 </div>
             </aside>
 
+            <nav className="dashboard-mobile-nav" aria-label="Mobile primary">
+                <a
+                    href="#dashboard"
+                    className={activeTab === 'dashboard' ? 'is-active' : ''}
+                    aria-current={activeTab === 'dashboard' ? 'page' : undefined}
+                    onClick={(event) => { event.preventDefault(); setActiveTab('dashboard'); }}
+                >
+                    <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true">
+                        <rect x="3" y="3" width="7" height="9" rx="1.5" />
+                        <rect x="14" y="3" width="7" height="5" rx="1.5" />
+                        <rect x="14" y="12" width="7" height="9" rx="1.5" />
+                        <rect x="3" y="16" width="7" height="5" rx="1.5" />
+                    </svg>
+                    <span>Home</span>
+                </a>
+                <a
+                    href="#accounts"
+                    className={activeTab === 'accounts' ? 'is-active' : ''}
+                    aria-current={activeTab === 'accounts' ? 'page' : undefined}
+                    onClick={(event) => { event.preventDefault(); setActiveTab('accounts'); }}
+                >
+                    <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true">
+                        <rect x="2.5" y="6" width="19" height="13" rx="2.5" />
+                        <path d="M2.5 10h19M6.5 15h4" />
+                    </svg>
+                    <span>Accounts</span>
+                </a>
+                <a
+                    href="#transfer"
+                    className={activeTab === 'transfer' ? 'is-active' : ''}
+                    aria-current={activeTab === 'transfer' ? 'page' : undefined}
+                    onClick={(event) => { event.preventDefault(); setActiveTab('transfer'); }}
+                >
+                    <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true">
+                        <path d="M4 7h15M15 3l4 4-4 4M20 17H5m4-4-4 4 4 4" />
+                    </svg>
+                    <span>Send</span>
+                </a>
+                <a
+                    href="#transactions"
+                    className={activeTab === 'transactions' ? 'is-active' : ''}
+                    aria-current={activeTab === 'transactions' ? 'page' : undefined}
+                    onClick={(event) => { event.preventDefault(); setActiveTab('transactions'); }}
+                >
+                    <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true">
+                        <path d="M4 6h16M4 12h16M4 18h10" />
+                    </svg>
+                    <span>History</span>
+                </a>
+                <a
+                    href="#profile"
+                    className={activeTab === 'profile' || activeTab === 'security' ? 'is-active' : ''}
+                    aria-current={activeTab === 'profile' || activeTab === 'security' ? 'page' : undefined}
+                    onClick={(event) => { event.preventDefault(); setIsSettingsOpen(false); setActiveTab('profile'); }}
+                >
+                    <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true">
+                        <circle cx="12" cy="8" r="4" />
+                        <path d="M4 21c0-4 3.5-6 8-6s8 2 8 6" />
+                    </svg>
+                    <span>Profile</span>
+                </a>
+            </nav>
+
             {/* ============ RIGHT CONTENT ============ */}
             <div className="dashboard-content">
                 <header className="dashboard-header">
+                    <div className="dashboard-mobile-header">
+                        <div className="dashboard-mobile-header-greeting">
+                            <span className="dashboard-mobile-avatar" aria-hidden="true">
+                                {userInitial}
+                            </span>
+                            <span className="dashboard-mobile-greeting-copy">
+                                <span>Welcome back,</span>
+                                <strong className="dashboard-capitalize">Hi, {displayName}</strong>
+                            </span>
+                        </div>
+                        <div className="dashboard-mobile-bank-badge" aria-label="Orvian Bank">
+                            <span aria-hidden="true">O</span>
+                            <strong>ORVIAN BANK</strong>
+                        </div>
+                    </div>
                     <div className="dashboard-header-greeting">
                         <h1>
                             {isAdmin ? 'Tenant overview' : (
@@ -732,6 +848,88 @@ function Dashboard({
                     {/* Dashboard tab */}
                     {activeTab === 'dashboard' && (
                         <>
+                            <section className="dashboard-mobile-overview" aria-label="Banking overview">
+                                <article className="dashboard-mobile-balance">
+                                    <div className="dashboard-mobile-balance-heading">
+                                        <span>TOTAL BALANCE</span>
+                                        {isAdmin && (
+                                            <button
+                                                type="button"
+                                                className="dashboard-mobile-tenant-action"
+                                                onClick={() => setActiveTab('tenant-management')}
+                                            >
+                                                Tenant
+                                            </button>
+                                        )}
+                                    </div>
+                                    <strong>
+                                        {isLoading
+                                            ? '—'
+                                            : loadError
+                                                ? 'Balance unavailable'
+                                                : formatBalance(mobileCombinedBalance.toFixed(2))}
+                                    </strong>
+                                    <small>
+                                        Across {mobileBalanceAccounts.length} active {mobileBalanceAccounts.length === 1 ? 'account' : 'accounts'}
+                                    </small>
+                                </article>
+
+                                <section className="dashboard-mobile-recent" aria-labelledby="mobile-recent-heading">
+                                    <div className="dashboard-mobile-recent-heading">
+                                        <h2 id="mobile-recent-heading">Recent Transactions</h2>
+                                        <button
+                                            type="button"
+                                            className="dashboard-mobile-refresh"
+                                            aria-label="Refresh banking activity"
+                                            onClick={() => {
+                                                void loadAccounts();
+                                                void loadMyAccounts();
+                                                void loadTransactions(transactionPage);
+                                            }}
+                                            disabled={isLoading}
+                                        >
+                                            <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true">
+                                                <path d="M20 11a8 8 0 0 0-14.9-4M4 4v4h4M4 13a8 8 0 0 0 14.9 4M20 20v-4h-4" />
+                                            </svg>
+                                        </button>
+                                    </div>
+                                    {isLoadingTransactions ? (
+                                        <p className="dashboard-empty">Loading recent activity...</p>
+                                    ) : transactionError ? (
+                                        <p className="dashboard-empty">Recent activity is unavailable.</p>
+                                    ) : transactions.length === 0 ? (
+                                        <p className="dashboard-empty">No transactions yet.</p>
+                                    ) : (
+                                        <div className="dashboard-mobile-transaction-list">
+                                            {transactions.slice(0, 5).map((transaction) => {
+                                                const isOutgoing =
+                                                    transaction.transaction_type === 'transfer' &&
+                                                    myAccounts.some(
+                                                        (account) => account.id === transaction.from_account_id,
+                                                    );
+                                                return (
+                                                    <article
+                                                        className="dashboard-mobile-transaction"
+                                                        key={transaction.id}
+                                                    >
+                                                        <span className="dashboard-mobile-transaction-icon" aria-hidden="true">
+                                                            {transaction.transaction_type === 'reversal' ? '↶' : '↗'}
+                                                        </span>
+                                                        <span className="dashboard-mobile-transaction-copy">
+                                                            <strong>{transaction.transaction_type.replaceAll('_', ' ')}</strong>
+                                                            <small>{new Date(transaction.created_at).toLocaleDateString()}</small>
+                                                        </span>
+                                                        <strong className={`dashboard-mobile-transaction-amount ${isOutgoing ? 'is-outgoing' : 'is-incoming'}`}>
+                                                            {formatTransactionAmount(transaction.amount, isOutgoing)}
+                                                        </strong>
+                                                    </article>
+                                                );
+                                            })}
+                                        </div>
+                                    )}
+                                </section>
+                            </section>
+
                             <section className="dashboard-welcome">
                                 <div>
                                     <p className="dashboard-eyebrow">
@@ -941,7 +1139,11 @@ function Dashboard({
                             accessLabel={isAdmin ? 'Tenant administrator' : 'Personal banking'}
                             tenantId={currentUser.tenant_id}
                             branchName={resolveBranchName(currentUser.branch_id, branches)}
-                            onOpenSecurity={() => setActiveTab('security')}
+                            darkMode={darkMode}
+                            isLoggingOut={isLoggingOut}
+                            onOpenSecurity={openProfileSecurity}
+                            onToggleDarkMode={toggleDarkMode}
+                            onLogout={handleLogout}
                         />
                     )}
 
@@ -1613,6 +1815,41 @@ function Dashboard({
                                     )}
                             </>
                         ) : null}
+                    </section>
+                </div>
+            )}
+
+            {isMobileSecurityOpen && (
+                <div
+                    className="dashboard-mobile-security-backdrop"
+                    onMouseDown={(event) => {
+                        if (event.target === event.currentTarget) {
+                            setIsMobileSecurityOpen(false);
+                        }
+                    }}
+                >
+                    <section
+                        className="dashboard-mobile-security-dialog"
+                        role="dialog"
+                        aria-modal="true"
+                        aria-label="Edit profile and security"
+                    >
+                        <button
+                            type="button"
+                            className="dashboard-mobile-security-close"
+                            aria-label="Close profile and security"
+                            autoFocus
+                            onClick={() => setIsMobileSecurityOpen(false)}
+                        >
+                            ×
+                        </button>
+                        <SecurityPage
+                            currentName={displayName}
+                            currentEmail={displayEmail}
+                            onNameUpdated={setDisplayName}
+                            onEmailUpdated={setDisplayEmail}
+                            onBackToProfile={() => setIsMobileSecurityOpen(false)}
+                        />
                     </section>
                 </div>
             )}

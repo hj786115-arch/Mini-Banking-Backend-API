@@ -10,7 +10,11 @@ interface ProfilePageProps {
     accessLabel: string;
     tenantId: number | null;
     branchName: string;
+    darkMode: boolean;
+    isLoggingOut: boolean;
     onOpenSecurity: () => void;
+    onToggleDarkMode: () => void;
+    onLogout: () => Promise<void>;
 }
 
 function ProfilePage({
@@ -20,7 +24,11 @@ function ProfilePage({
     accessLabel,
     tenantId,
     branchName,
+    darkMode,
+    isLoggingOut,
     onOpenSecurity,
+    onToggleDarkMode,
+    onLogout,
 }: ProfilePageProps) {
     const initial = (name || email || '?').trim().charAt(0).toUpperCase();
     const [copiedAccountId, setCopiedAccountId] = useState<number | null>(null);
@@ -182,6 +190,49 @@ function ProfilePage({
                     )}
                     {copyError && <p className="settings-copy-error" role="alert">{copyError}</p>}
                 </div>
+
+                <section className="settings-page-card settings-profile-mobile-settings" aria-labelledby="account-settings-heading">
+                    <h3 id="account-settings-heading">Account &amp; App Settings</h3>
+                    <button
+                        type="button"
+                        className="settings-profile-mobile-setting"
+                        onClick={onOpenSecurity}
+                    >
+                        <span>
+                            <strong>Edit Profile &amp; Security</strong>
+                            <small>Update your details or password</small>
+                        </span>
+                        <span className="settings-profile-mobile-chevron" aria-hidden="true">›</span>
+                    </button>
+                    <div className="settings-profile-mobile-setting">
+                        <span>
+                            <strong>Appearance</strong>
+                            <small>{darkMode ? 'Dark mode' : 'Light mode'}</small>
+                        </span>
+                        <button
+                            type="button"
+                            className="settings-profile-theme-toggle"
+                            role="switch"
+                            aria-checked={darkMode}
+                            aria-label="Toggle dark mode"
+                            onClick={onToggleDarkMode}
+                        >
+                            <span />
+                        </button>
+                    </div>
+                    <button
+                        type="button"
+                        className="settings-profile-mobile-setting settings-profile-mobile-logout"
+                        onClick={() => void onLogout()}
+                        disabled={isLoggingOut}
+                    >
+                        <span>
+                            <strong>{isLoggingOut ? 'Signing out…' : 'Log Out'}</strong>
+                            <small>Sign out of your account</small>
+                        </span>
+                        <span className="settings-profile-mobile-chevron" aria-hidden="true">›</span>
+                    </button>
+                </section>
             </div>
         </section>
     );
