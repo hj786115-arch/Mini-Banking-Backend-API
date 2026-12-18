@@ -109,11 +109,16 @@ body.dark-mode .settings-popup {
     align-items: center;
     min-width: 0;
     white-space: nowrap;
+    color: #1e293b;
 }
 
 .settings-popup-label strong {
     font-size: 0.875rem;
     font-weight: 600;
+}
+
+body.dark-mode .settings-popup-label {
+    color: #f1f5f9;
 }
 
 .settings-popup-chevron {

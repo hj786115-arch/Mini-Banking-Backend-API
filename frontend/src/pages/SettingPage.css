@@ -146,63 +146,373 @@ body.dark-mode .settings-page {
     cursor: not-allowed;
 }
 
-.settings-profile-card {
-    max-width: 640px;
-}
-
-.settings-profile-hero {
-    display: flex;
-    align-items: center;
-    gap: 16px;
-    margin-bottom: 20px;
-    padding-bottom: 20px;
-    border-bottom: 1px solid var(--st-border);
-}
-
-.settings-profile-hero div:last-child {
+.settings-profile-grid {
     display: grid;
-    min-width: 0;
+    grid-template-columns: minmax(0, 1fr);
+    gap: 24px;
+    align-items: stretch;
 }
 
-.settings-profile-hero span {
+.settings-profile-card,
+.settings-profile-accounts-card {
+    width: 100%;
+    min-width: 0;
+    box-sizing: border-box;
+    --st-card: #ffffff;
+    --st-text: #0f172a;
+    --st-muted: #64748b;
+    --st-border: #e2e8f0;
+    color: var(--st-text);
+    box-shadow: 0 1px 2px rgba(15, 23, 42, 0.05);
+}
+
+body.dark-mode .settings-profile-card,
+body.dark-mode .settings-profile-accounts-card {
+    --st-card: #1e1633;
+    --st-text: #f4efff;
+    --st-muted: #a89cc8;
+    --st-border: #1e293b;
+}
+
+.settings-profile-card {
+    display: flex;
+    flex-direction: column;
+}
+
+.settings-profile-identity {
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    text-align: center;
+}
+
+.settings-profile-identity h3 {
+    margin: 14px 0 4px;
+    color: var(--st-text);
+    font-size: 1.15rem;
+}
+
+.settings-profile-email {
+    max-width: 100%;
     overflow-wrap: anywhere;
     color: var(--st-muted);
+    font-size: 0.875rem;
 }
 
 .settings-profile-avatar {
     display: grid;
     flex: none;
-    width: 56px;
-    height: 56px;
+    width: 64px;
+    height: 64px;
     place-items: center;
     border-radius: 50%;
     background: linear-gradient(135deg, #8b5cf6, #5b21b6);
     color: #ffffff;
-    font-size: 1.4rem;
+    font-size: 1.25rem;
     font-weight: 700;
 }
 
-.settings-detail-list {
+.settings-verified-badge {
+    display: inline-flex;
+    align-items: center;
+    gap: 6px;
+    margin-top: 12px;
+    padding: 6px 10px;
+    border: 1px solid #a7f3d0;
+    border-radius: 999px;
+    background: #ecfdf5;
+    color: #047857;
+    font-size: 0.75rem;
+    font-weight: 700;
+}
+
+.settings-verified-badge svg {
+    width: 14px;
+    height: 14px;
+    stroke: currentColor;
+    stroke-width: 2;
+    stroke-linecap: round;
+    stroke-linejoin: round;
+}
+
+.settings-profile-divider {
+    height: 1px;
+    margin: 24px 0 16px;
+    background: var(--st-border);
+}
+
+.settings-profile-metadata {
     display: grid;
-    gap: 0;
-    margin: 0 0 22px;
+    gap: 2px;
+    margin: 0 0 24px;
 }
 
-.settings-detail-list > div {
-    display: flex;
+.settings-profile-metadata > div {
+    display: grid;
+    grid-template-columns: minmax(0, 1fr) minmax(0, auto);
+    align-items: center;
     justify-content: space-between;
-    gap: 16px;
-    padding: 12px 0;
-    border-bottom: 1px solid var(--st-border);
+    gap: 12px;
+    padding: 11px 0;
 }
 
-.settings-detail-list dt {
+.settings-profile-metadata dt {
+    display: flex;
+    align-items: center;
+    gap: 9px;
     color: var(--st-muted);
+    font-size: 0.85rem;
 }
 
-.settings-detail-list dd {
+.settings-profile-metadata dt svg {
+    width: 17px;
+    height: 17px;
+    flex: none;
+    stroke: #8b5cf6;
+    stroke-width: 1.7;
+    stroke-linecap: round;
+    stroke-linejoin: round;
+}
+
+.settings-profile-metadata dd {
     margin: 0;
     overflow-wrap: anywhere;
+    color: var(--st-text);
+    font-size: 0.85rem;
     font-weight: 600;
     text-align: right;
+}
+
+.settings-profile-edit-button {
+    width: 100%;
+    margin-top: auto;
+}
+
+.settings-profile-accounts-card {
+    align-self: stretch;
+}
+
+.settings-profile-accounts-header {
+    display: flex;
+    align-items: flex-start;
+    justify-content: space-between;
+    gap: 16px;
+    margin-bottom: 20px;
+}
+
+.settings-profile-accounts-header h3 {
+    margin: 0;
+    color: var(--st-text);
+    font-size: 1.1rem;
+}
+
+.settings-profile-accounts-header p {
+    margin: 5px 0 0;
+    color: var(--st-muted);
+    font-size: 0.85rem;
+}
+
+.settings-account-count {
+    flex: none;
+    padding: 6px 10px;
+    border: 1px solid #e9d5ff;
+    border-radius: 999px;
+    background: #faf5ff;
+    color: #6d28d9;
+    font-size: 0.75rem;
+    font-weight: 700;
+}
+
+.settings-profile-empty,
+.settings-copy-error {
+    margin: 0;
+    color: var(--st-muted);
+    font-size: 0.875rem;
+}
+
+.settings-copy-error {
+    margin-top: 12px;
+    color: #b42318;
+}
+
+.settings-profile-account-list {
+    display: grid;
+    gap: 12px;
+    margin: 0;
+    padding: 0;
+    list-style: none;
+}
+
+.settings-profile-account {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 16px;
+    min-width: 0;
+    padding: 16px;
+    border: 1px solid rgba(226, 232, 240, 0.8);
+    border-radius: 12px;
+    background: rgba(248, 250, 252, 0.65);
+    transition: border-color 150ms ease, background-color 150ms ease;
+}
+
+.settings-profile-account:hover {
+    border-color: #c4b5fd;
+}
+
+.settings-profile-account-info {
+    display: flex;
+    align-items: center;
+    gap: 16px;
+    min-width: 0;
+}
+
+.settings-profile-account-type {
+    flex: none;
+    padding: 7px 10px;
+    border: 1px solid #e9d5ff;
+    border-radius: 8px;
+    background: #faf5ff;
+    color: #7e22ce;
+    font-size: 0.75rem;
+    font-weight: 700;
+}
+
+.settings-profile-account-type.is-savings {
+    border-color: #a7f3d0;
+    background: #ecfdf5;
+    color: #047857;
+}
+
+.settings-profile-account-number {
+    flex: 1;
+    min-width: 0;
+    overflow-wrap: anywhere;
+    color: var(--st-text);
+    font-family: ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, monospace;
+    font-size: 1rem;
+    font-weight: 600;
+    letter-spacing: 0.08em;
+}
+
+.settings-copy-button {
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    gap: 7px;
+    flex: none;
+    min-width: 82px;
+    padding: 8px 11px;
+    border: 1px solid #e9d5ff;
+    border-radius: 8px;
+    background: #ffffff;
+    color: #6d28d9;
+    font: inherit;
+    font-size: 0.8rem;
+    font-weight: 600;
+    cursor: pointer;
+    transition: border-color 150ms ease, background-color 150ms ease, color 150ms ease;
+}
+
+.settings-copy-button:hover {
+    border-color: #c4b5fd;
+    background: #faf5ff;
+}
+
+.settings-copy-button svg {
+    width: 16px;
+    height: 16px;
+    stroke: currentColor;
+    stroke-width: 1.7;
+    stroke-linecap: round;
+    stroke-linejoin: round;
+}
+
+.settings-copy-button.is-copied {
+    border-color: #a7f3d0;
+    background: #ecfdf5;
+    color: #047857;
+}
+
+body.dark-mode .settings-verified-badge,
+body.dark-mode .settings-profile-account-type.is-savings {
+    border-color: rgba(74, 222, 128, 0.35);
+    background: #123a2d;
+    color: #a7f3d0;
+}
+
+body.dark-mode .settings-profile-account-type.is-current {
+    border-color: #5b32a8;
+    background: #3b2460;
+    color: #e9d5ff;
+}
+
+body.dark-mode .settings-account-count {
+    border-color: #5b32a8;
+    background: #2e1065;
+    color: #e9d5ff;
+}
+
+body.dark-mode .settings-profile-account {
+    border-color: #334155;
+    background: rgba(15, 23, 42, 0.35);
+}
+
+body.dark-mode .settings-profile-account:hover {
+    border-color: #8b5cf6;
+}
+
+body.dark-mode .settings-profile-account-number {
+    color: #f4efff;
+}
+
+body.dark-mode .settings-copy-button {
+    border-color: #5b32a8;
+    background: #2a1947;
+    color: #e9d5ff;
+}
+
+body.dark-mode .settings-copy-button:hover {
+    border-color: #8b5cf6;
+    background: #3b2460;
+}
+
+body.dark-mode .settings-copy-button.is-copied {
+    border-color: rgba(74, 222, 128, 0.35);
+    background: #123a2d;
+    color: #a7f3d0;
+}
+
+@media (min-width: 1024px) {
+    .settings-profile-grid {
+        grid-template-columns: repeat(3, minmax(0, 1fr));
+    }
+
+    .settings-profile-card {
+        grid-column: span 1;
+    }
+
+    .settings-profile-accounts-card {
+        grid-column: span 2;
+    }
+}
+
+@media (max-width: 600px) {
+    .settings-profile-accounts-header {
+        flex-direction: column;
+    }
+
+    .settings-profile-account {
+        align-items: stretch;
+        flex-direction: column;
+    }
+
+    .settings-profile-account-info {
+        flex-wrap: wrap;
+        gap: 10px;
+    }
+
+    .settings-copy-button {
+        align-self: flex-end;
+    }
 }

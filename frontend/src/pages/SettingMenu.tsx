@@ -120,7 +120,7 @@ function SettingsMenu({
                     </svg>
                 </span>
                 <span className="settings-popup-label">
-                    <strong>Dark mode</strong>
+                    <strong>{darkMode ? 'Light mode' : 'Dark mode'}</strong>
                 </span>
                 <span className={`settings-switch${darkMode ? ' is-on' : ''}`} aria-hidden="true">
                     <span className="settings-switch-thumb" />

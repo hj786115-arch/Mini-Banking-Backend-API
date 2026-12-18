@@ -14,7 +14,7 @@ from sqlalchemy.orm import Session
 from sqlalchemy.pool import StaticPool
 
 from app.db.base import Base
-from app.config.security import get_current_admin
+from app.config.security import get_current_admin, get_current_user
 from app.config.settings import settings
 from app.db.session import get_db
 from app.models import BranchDB, TenantDB, UserDB
@@ -283,6 +283,36 @@ class AccountTransactionTests(unittest.TestCase):
             {cast(int, getattr(account, "id")) for account in accounts},
             {self.source_id, self.destination_id},
         )
+
+    def test_create_account_rejects_duplicate_type_but_allows_other_type(self) -> None:
+        previous_overrides = app.dependency_overrides.copy()
+
+        def override_db():
+            yield self.db
+
+        app.dependency_overrides[get_db] = override_db
+        app.dependency_overrides[get_current_user] = lambda: self.user
+        try:
+            client = TestClient(app)
+            duplicate_response = client.post(
+                "/accounts/create",
+                json={"account_type": "savings"},
+            )
+            other_type_response = client.post(
+                "/accounts/create",
+                json={"account_type": "current"},
+            )
+        finally:
+            app.dependency_overrides.clear()
+            app.dependency_overrides.update(previous_overrides)
+
+        self.assertEqual(duplicate_response.status_code, 400)
+        self.assertEqual(
+            duplicate_response.json()["detail"],
+            "Maximum 1 account per type (Current/Savings) is allowed.",
+        )
+        self.assertEqual(other_type_response.status_code, 201)
+        self.assertEqual(other_type_response.json()["account_type"], "current")
 
     def test_amount_precision_and_non_finite_values_are_rejected(self) -> None:
         for invalid_amount in (

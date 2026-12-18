@@ -32,10 +32,13 @@ const EMPTY_BRANCH: BranchDraft = {
     city: '',
 };
 
+type ManagementTab = 'users' | 'branches' | 'audit';
+
 function AdminManagement({
     currentUserId,
     auditRefreshKey,
 }: AdminManagementProps) {
+    const [activeTab, setActiveTab] = useState<ManagementTab>('users');
     const [users, setUsers] = useState<AdminUserResponse[]>([]);
     const [branches, setBranches] = useState<BranchResponse[]>([]);
     const [isLoading, setIsLoading] = useState(true);
@@ -216,8 +219,34 @@ function AdminManagement({
                 </div>
             )}
 
-            <div className="admin-management-grid">
-                <section className="admin-panel">
+            <nav className="admin-management-tabs" role="tablist" aria-label="Tenant management sections">
+                {([
+                    ['users', 'Users', users.length],
+                    ['branches', 'Branches', branches.length],
+                    ['audit', 'Audit Logs', auditLogs.length],
+                ] as const).map(([tab, label, count]) => (
+                    <button
+                        key={tab}
+                        type="button"
+                        role="tab"
+                        id={`tenant-tab-${tab}`}
+                        aria-controls={`tenant-panel-${tab}`}
+                        aria-selected={activeTab === tab}
+                        className={`admin-management-tab${activeTab === tab ? ' is-active' : ''}`}
+                        onClick={() => setActiveTab(tab)}
+                    >
+                        {label} <span>({count})</span>
+                    </button>
+                ))}
+            </nav>
+
+            {activeTab === 'branches' && (
+                <section
+                    className="admin-panel"
+                    role="tabpanel"
+                    id="tenant-panel-branches"
+                    aria-labelledby="tenant-tab-branches"
+                >
                     <div className="admin-panel-heading">
                         <div>
                             <h3>Branches</h3>
@@ -334,8 +363,15 @@ function AdminManagement({
                         </button>
                     </div>
                 </section>
+            )}
 
-                <section className="admin-panel admin-users-panel">
+            {activeTab === 'users' && (
+                <section
+                    className="admin-panel admin-users-panel"
+                    role="tabpanel"
+                    id="tenant-panel-users"
+                    aria-labelledby="tenant-tab-users"
+                >
                     <div className="admin-panel-heading">
                         <div>
                             <h3>Users</h3>
@@ -457,9 +493,15 @@ function AdminManagement({
                         </button>
                     </div>
                 </section>
-            </div>
+            )}
 
-            <section className="admin-panel admin-audit-panel">
+            {activeTab === 'audit' && (
+            <section
+                className="admin-panel admin-audit-panel"
+                role="tabpanel"
+                id="tenant-panel-audit"
+                aria-labelledby="tenant-tab-audit"
+            >
                 <div className="admin-panel-heading">
                     <div>
                         <h3>Admin audit logs</h3>
@@ -549,6 +591,7 @@ function AdminManagement({
                     </button>
                 </div>
             </section>
+            )}
         </section>
     );
 }

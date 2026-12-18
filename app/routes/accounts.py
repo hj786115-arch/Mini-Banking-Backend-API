@@ -11,6 +11,7 @@ from app.db.session import get_db
 
 # User and account models
 from app.models.user import UserDB
+from app.models.account import BankAccountDB
 
 # Schemas
 from app.schemas.account import (
@@ -41,6 +42,20 @@ def create_account(
     Tenant and branch are assigned by the backend
     using the authenticated user's database record.
     """
+
+    existing_account = (
+        db.query(BankAccountDB.id)
+        .filter(
+            BankAccountDB.user_id == current_user.id,
+            BankAccountDB.account_type == account_data.account_type,
+        )
+        .first()
+    )
+    if existing_account is not None:
+        raise HTTPException(
+            status_code=400,
+            detail="Maximum 1 account per type (Current/Savings) is allowed.",
+        )
 
     try:
         return account_service.create_account(

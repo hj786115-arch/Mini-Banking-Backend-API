@@ -198,7 +198,12 @@
 .dashboard-user {
     display: flex;
     align-items: center;
-    gap: 14px;
+    gap: 12px;
+    padding: 6px 12px;
+    border: 1px solid rgba(226, 232, 240, 0.8);
+    border-radius: 999px;
+    background: #ffffff;
+    box-shadow: 0 1px 2px rgba(15, 23, 42, 0.08);
 }
 
 .dashboard-user-avatar {
@@ -219,7 +224,7 @@
     display: flex;
     flex-direction: column;
     gap: 2px;
-    text-align: right;
+    text-align: left;
 }
 
 .dashboard-user-copy strong {
@@ -543,6 +548,10 @@
 .dashboard-quick-action-buttons button {
     min-height: 40px;
     padding: 0 14px;
+    display: inline-flex;
+    align-items: center;
+    justify-content: flex-start;
+    gap: 10px;
     border-radius: 10px;
     font-size: 12px;
     font-weight: 700;
@@ -550,26 +559,32 @@
     transition: background 0.15s, border-color 0.15s, transform 0.15s;
 }
 
+.dashboard-quick-action-buttons button svg {
+    width: 16px;
+    height: 16px;
+    flex: none;
+}
+
 .dashboard-quick-action-primary {
     border: 0;
-    background: linear-gradient(110deg, #7c3aed, #6d28d9);
+    background: #7c3aed;
     color: #ffffff;
 }
 
 .dashboard-quick-action-primary:hover {
-    background: #5b21b6;
+    background: #6d28d9;
     transform: translateY(-1px);
 }
 
 .dashboard-quick-action-secondary {
-    border: 1px solid #e2e8f0;
-    background: #ffffff;
-    color: #334155;
+    border: 1px solid #e9d5ff;
+    background: #faf5ff;
+    color: #6d28d9;
 }
 
 .dashboard-quick-action-secondary:hover {
-    border-color: #cbd5e1;
-    background: #f8fafc;
+    border-color: #d8b4fe;
+    background: #f3e8ff;
 }
 
 /* ==========================================================
@@ -643,9 +658,9 @@
 
 .dashboard-transfer-form {
     display: grid;
-    grid-template-columns: repeat(3, minmax(0, 1fr)) auto;
-    align-items: end;
-    gap: 14px;
+    grid-template-columns: minmax(0, 1fr);
+    align-items: stretch;
+    gap: 16px;
     padding: 20px;
     border: 1px solid var(--orvian-border);
     border-radius: var(--orvian-radius);
@@ -687,7 +702,8 @@
 .dashboard-transfer-form > button[type="submit"] {
     min-height: 44px;
     height: 44px;
-    align-self: end;
+    width: 100%;
+    align-self: stretch;
     box-sizing: border-box;
     padding: 0 18px;
     border: 0;
@@ -746,6 +762,108 @@
     appearance: textfield;
 }
 
+.transfer-currency-input {
+    display: flex;
+    align-items: center;
+    min-width: 0;
+    border: 1px solid #e2e8f0;
+    border-radius: 9px;
+    background: #ffffff;
+}
+
+.transfer-currency-input > span {
+    flex: none;
+    padding: 0 0 0 12px;
+    color: #64748b;
+    font-size: 13px;
+    font-weight: 600;
+}
+
+.dashboard-transfer-form .transfer-currency-input input {
+    border: 0;
+    background: transparent;
+}
+
+.dashboard-transfer-form .transfer-currency-input:focus-within {
+    border-color: #7c3aed;
+    box-shadow: 0 0 0 3px rgba(124, 58, 237, 0.12);
+}
+
+.dashboard-transfer-form .transfer-currency-input input:focus {
+    outline: none;
+    box-shadow: none;
+}
+
+.transfer-balance-preview {
+    color: var(--orvian-text-muted);
+    font-size: 11px;
+    font-weight: 500;
+}
+
+.dashboard-transfer-layout {
+    display: grid;
+    grid-template-columns: minmax(0, 1.5fr) minmax(250px, 0.85fr);
+    align-items: stretch;
+    gap: 16px;
+    max-width: 960px;
+}
+
+.dashboard-transfer-main {
+    min-width: 0;
+}
+
+.dashboard-transfer-summary {
+    align-self: start;
+    padding: 20px;
+    border: 1px solid var(--orvian-border);
+    border-radius: var(--orvian-radius);
+    background: var(--orvian-card-bg);
+    box-shadow: var(--orvian-shadow);
+}
+
+.dashboard-transfer-summary h3 {
+    margin: 0 0 16px;
+    color: var(--orvian-text);
+    font-size: 14px;
+}
+
+.dashboard-transfer-summary dl {
+    display: grid;
+    gap: 12px;
+    margin: 0 0 16px;
+}
+
+.dashboard-transfer-summary dl > div {
+    display: flex;
+    justify-content: space-between;
+    gap: 12px;
+}
+
+.dashboard-transfer-summary dt {
+    color: var(--orvian-text-muted);
+    font-size: 12px;
+}
+
+.dashboard-transfer-summary dd {
+    margin: 0;
+    color: var(--orvian-text);
+    font-size: 12px;
+    font-weight: 700;
+    text-align: right;
+}
+
+.dashboard-instant-transfer-badge {
+    display: inline-flex;
+    align-items: center;
+    padding: 6px 10px;
+    border: 1px solid #bbf7d0;
+    border-radius: 999px;
+    background: #f0fdf4;
+    color: #15803d;
+    font-size: 11px;
+    font-weight: 700;
+}
+
 .dashboard-transfer-form .transfer-amount-input::-webkit-inner-spin-button,
 .dashboard-transfer-form .transfer-amount-input::-webkit-outer-spin-button {
     -webkit-appearance: none;
@@ -768,6 +886,37 @@
     border-radius: var(--orvian-radius);
     background: var(--orvian-card-bg);
     box-shadow: var(--orvian-shadow);
+}
+
+.dashboard-transaction-filters {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 8px;
+    margin-bottom: 16px;
+}
+
+.dashboard-transaction-filter {
+    padding: 8px 14px;
+    border: 1px solid #e2e8f0;
+    border-radius: 999px;
+    background: #ffffff;
+    color: var(--orvian-text-muted);
+    font: inherit;
+    font-size: 12px;
+    font-weight: 600;
+    cursor: pointer;
+    transition: background-color 150ms ease, border-color 150ms ease, color 150ms ease;
+}
+
+.dashboard-transaction-filter:hover {
+    border-color: #c4b5fd;
+    color: #6d28d9;
+}
+
+.dashboard-transaction-filter.is-active {
+    border-color: #7c3aed;
+    background: #7c3aed;
+    color: #ffffff;
 }
 
 .dashboard-transaction-row {
@@ -842,6 +991,14 @@
     font-size: 13px;
     font-weight: 700;
     white-space: nowrap;
+}
+
+.dashboard-transaction-amount.is-outgoing {
+    color: #b42318;
+}
+
+.dashboard-transaction-amount.is-incoming {
+    color: #15803d;
 }
 
 .dashboard-detail-button {
@@ -1153,6 +1310,11 @@ body.dark-mode .dashboard-transaction-row .dashboard-detail-button:hover {
     transition: background-color 0.15s;
 }
 
+.account-type-option:disabled {
+    opacity: 0.5;
+    cursor: not-allowed;
+}
+
 .account-type-option[aria-selected="true"] {
     background: rgba(124, 58, 237, 0.1);
     color: #6d28d9;
@@ -1176,6 +1338,23 @@ body.dark-mode .dashboard-transaction-row .dashboard-detail-button:hover {
 .dashboard-create-account button:disabled {
     opacity: 0.6;
     cursor: wait;
+}
+
+.account-limit-badge {
+    padding: 6px 12px;
+    border: 1px solid #e9d5ff;
+    border-radius: 9px;
+    background: #faf5ff;
+    color: #6b21a8;
+    font-size: 12px;
+    font-weight: 600;
+}
+
+.account-limit-note {
+    flex-basis: 100%;
+    color: var(--orvian-text-muted);
+    font-size: 11px;
+    text-align: right;
 }
 
 .dashboard-account-actions {
@@ -1509,6 +1688,10 @@ body.dark-mode .dashboard-transaction-row .dashboard-detail-button:hover {
         padding: 12px 18px;
     }
 
+    .dashboard-transfer-layout {
+        grid-template-columns: 1fr;
+    }
+
     .dashboard-user-copy {
         display: none;
     }
@@ -1785,17 +1968,18 @@ body.dark-mode .dashboard-view-all:hover {
 }
 
 body.dark-mode .dashboard-quick-action-secondary {
-    border-color: #3a2560;
-    background: #1a1026;
-    color: #f0e8f8;
+    border-color: #5b32a8;
+    background: #2a1947;
+    color: #e9d5ff;
 }
 
 body.dark-mode .dashboard-quick-action-secondary:hover {
-    border-color: #5b32a8;
-    background: #2a1947;
+    border-color: #8b5cf6;
+    background: #3b2460;
 }
 
 body.dark-mode .dashboard-transfer-form,
+body.dark-mode .dashboard-transfer-summary,
 body.dark-mode .dashboard-transaction-list,
 body.dark-mode .dashboard-profile,
 body.dark-mode .dashboard-accounts,
@@ -1803,6 +1987,32 @@ body.dark-mode .settings-card {
     background: #241735;
     border-color: #3a2560;
     color: #f0e8f8;
+}
+
+body.dark-mode .dashboard-user {
+    border-color: #334155;
+    background: #1e293b;
+}
+
+body.dark-mode .transfer-currency-input {
+    border-color: #3a2560;
+    background: #1a1026;
+}
+
+body.dark-mode .transfer-currency-input > span {
+    color: #c4b5fd;
+}
+
+body.dark-mode .dashboard-transfer-summary .dashboard-instant-transfer-badge {
+    border-color: rgba(74, 222, 128, 0.35);
+    background: #123a2d;
+    color: #a7f3d0;
+}
+
+body.dark-mode .account-limit-badge {
+    border-color: #4c1d95;
+    background: #2e1065;
+    color: #e9d5ff;
 }
 
 body.dark-mode .dashboard-transfer-form label,
@@ -1855,6 +2065,31 @@ body.dark-mode .dashboard-transaction-copy strong {
 
 body.dark-mode .dashboard-transaction-amount {
     color: #f0e8f8;
+}
+
+body.dark-mode .dashboard-transaction-amount.is-outgoing {
+    color: #fca5a5;
+}
+
+body.dark-mode .dashboard-transaction-amount.is-incoming {
+    color: #86efac;
+}
+
+body.dark-mode .dashboard-transaction-filter {
+    border-color: #3a2560;
+    background: #1a1026;
+    color: #c4b5fd;
+}
+
+body.dark-mode .dashboard-transaction-filter:hover {
+    border-color: #8b5cf6;
+    color: #ffffff;
+}
+
+body.dark-mode .dashboard-transaction-filter.is-active {
+    border-color: #8b5cf6;
+    background: #6d28d9;
+    color: #ffffff;
 }
 
 body.dark-mode .dashboard-transaction-status {
@@ -2163,7 +2398,8 @@ body.dark-mode .dashboard-transaction-row:hover {
     animation: dashboard-toast-in 200ms ease-out;
 }
 
-.dashboard-success.transfer-success-toast {
+.dashboard-success.transfer-success-toast,
+.dashboard-alert.transfer-error-toast {
     position: fixed;
     top: 96px;
     right: 24px;
@@ -2175,12 +2411,23 @@ body.dark-mode .dashboard-transaction-row:hover {
     align-items: center;
     justify-content: space-between;
     gap: 12px;
+    box-shadow: 0 12px 32px rgba(15, 23, 42, 0.14);
+    animation: dashboard-toast-in 200ms ease-out;
+}
+
+.dashboard-success.transfer-success-toast {
     border-color: #ddd6fe;
     background: #ffffff;
     color: #334155;
 }
 
-.transfer-success-dismiss {
+.dashboard-alert.transfer-error-toast {
+    border-color: #f3caca;
+    background: #fff7f7;
+    color: #b42318;
+}
+
+.transfer-toast-dismiss {
     flex: none;
     padding: 0 2px;
     border: 0;
@@ -2193,11 +2440,18 @@ body.dark-mode .dashboard-transaction-row:hover {
 
 body.dark-mode .dashboard-success.dashboard-toast,
 body.dark-mode .dashboard-success.transfer-success-toast,
+body.dark-mode .dashboard-alert.transfer-error-toast,
 body.dark-mode .dashboard-success.account-create-notice,
 body.dark-mode .dashboard-success.dashboard-action-notice {
     border-color: rgba(196, 181, 253, 0.3);
     background: #1e1233;
     color: #ffffff;
+}
+
+body.dark-mode .dashboard-alert.transfer-error-toast {
+    border-color: rgba(248, 113, 113, 0.35);
+    background: #2a151b;
+    color: #fecaca;
 }
 
 body.dark-mode .dashboard-success.dashboard-action-notice svg {
