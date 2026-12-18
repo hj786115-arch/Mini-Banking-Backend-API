@@ -8,7 +8,7 @@ import type {
     TransactionResponse,
 } from '../types/transaction';
 import AdminManagement from '../components/AdminManagement';
-import SettingsMenu from './settingMenu';
+import SettingsMenu from './SettingMenu';//ignore
 import {
     createAccount,
     getAccountById,
