@@ -179,9 +179,56 @@ function App() {
     // ADDED: Wait until session restoration completes
     if (isCheckingSession) {
         return (
-            <div className="auth-container">
-                <div className="auth-card">
-                    <p>Checking your session...</p>
+            <div
+                style={{
+                    minHeight: '100vh',
+                    display: 'grid',
+                    placeItems: 'center',
+                    background: '#08060F',
+                    color: '#ffffff',
+                    fontFamily: 'Inter, system-ui, sans-serif',
+                }}
+            >
+                <style>{`
+                    @keyframes orvian-session-spin {
+                        to { transform: rotate(360deg); }
+                    }
+                `}</style>
+                <div style={{ display: 'flex', flexDirection: 'column', alignItems: 'center', gap: 24 }}>
+                    <div style={{ display: 'flex', alignItems: 'center', gap: 12 }}>
+                        <span
+                            className="orvian-brand-icon"
+                            style={{
+                                borderColor: 'rgba(196, 181, 253, 0.5)',
+                                background: 'linear-gradient(135deg, #7c3aed, #4c1d95)',
+                                boxShadow: '0 0 28px rgba(124, 58, 237, 0.35)',
+                            }}
+                            aria-hidden="true"
+                        >
+                            O
+                        </span>
+                        <span style={{ fontSize: 16, fontWeight: 800, letterSpacing: '0.14em' }}>
+                            ORVIAN BANK
+                        </span>
+                    </div>
+                    <div role="status" aria-live="polite" style={{ display: 'flex', flexDirection: 'column', alignItems: 'center', gap: 14 }}>
+                        <span
+                            aria-hidden="true"
+                            style={{
+                                width: 40,
+                                height: 40,
+                                border: '3px solid rgba(168, 85, 247, 0.18)',
+                                borderTopColor: '#a855f7',
+                                borderRightColor: '#a855f7',
+                                borderRadius: '50%',
+                                boxShadow: '0 0 18px rgba(168, 85, 247, 0.45)',
+                                animation: 'orvian-session-spin 0.8s linear infinite',
+                            }}
+                        />
+                        <span style={{ color: '#a89bbd', fontSize: 14 }}>
+                            Checking your session...
+                        </span>
+                    </div>
                 </div>
             </div>
         );
